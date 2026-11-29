@@ -103,7 +103,8 @@ else
                                        name="ids" value="@r.AssignmentId" form="bulk-delete-form" />
                             </td>
                             <td>
-                                <div class="fw-semibold">@r.Title</div>
+                                @* Görev adına tıklayınca görev sayfası (yorumlar) açılır *@
+                                <a asp-action="Details" asp-route-id="@r.TaskId" class="fw-semibold text-decoration-none">@r.Title</a>
                                 @if (!string.IsNullOrWhiteSpace(r.Description))
                                 {
                                     <div class="small text-muted">@(r.Description.Length > 80 ? r.Description[..80] + "…" : r.Description)</div>

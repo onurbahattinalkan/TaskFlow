@@ -169,3 +169,10 @@ body {
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
+
+/* ---------- Görev sayfası ---------- */
+/* Açıklamadaki satır sonları korunsun, uzun kelimeler taşmasın */
+.text-prewrap {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}

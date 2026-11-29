@@ -100,6 +100,67 @@ public class TasksController : Controller
         return View(model);
     }
 
+    // GET: /Tasks/Details/5  →  Görev sayfası: görevin bilgileri ve atananlar
+    public async Task<IActionResult> Details(int id)
+    {
+        // Görevi projesi, ekibi ve kategorisiyle birlikte bul
+        var task = await _context.Tasks
+            .Include(t => t.Project).ThenInclude(p => p!.Team)
+            .Include(t => t.Category)
+            .FirstOrDefaultAsync(t => t.Id == id);
+
+        if (task == null)
+            return NotFound();
+
+        // Lider/Admin projedeki her görevi, normal üye sadece kendisine atananı görebilir
+        if (!await _teamAuth.CanViewTaskAsync(User, task.Id))
+            return Forbid();
+
+        var project = task.Project!;
+        var isManager = await _teamAuth.IsLeaderAsync(User, project.TeamId);
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        // Görevin atandığı kişiler, deadline'ı en yakın olan üstte
+        var assignments = await _context.TaskAssignments
+            .Where(a => a.TaskItemId == task.Id)
+            .OrderBy(a => a.DueDate)
+            .Select(a => new TaskDetailsAssignmentRow
+            {
+                UserName = a.User!.UserName ?? "",
+                FullName = a.User.FullName,
+                DueDate = a.DueDate,
+                AssignedAt = a.AssignedAt,
+                Status = a.Status,
+                IsMe = a.UserId == userId
+            })
+            .ToListAsync();
+
+        // Sol menü: yönetici "Görevler"den, üye "Görevlerim"den gelmiştir
+        ViewData["ProjectNav"] = new ProjectNavViewModel
+        {
+            ProjectId = project.Id,
+            ProjectName = project.Name,
+            TeamName = project.Team?.Name ?? "",
+            IsManager = isManager,
+            ActiveTab = isManager ? ProjectTabs.Tasks : ProjectTabs.MyTasks
+        };
+
+        var model = new TaskDetailsViewModel
+        {
+            TaskId = task.Id,
+            ProjectId = project.Id,
+            Title = task.Title,
+            Description = task.Description,
+            CategoryName = task.Category?.Name ?? "",
+            CategoryColor = task.Category?.Color ?? CategoryColors.Default,
+            CreatedAt = task.CreatedAt,
+            IsManager = isManager,
+            Assignments = assignments
+        };
+
+        return View(model);
+    }
+
     // POST: /Tasks/Create  →  Görevi oluştur ve seçilen kişilere ata
     [HttpPost]
     [ValidateAntiForgeryToken]

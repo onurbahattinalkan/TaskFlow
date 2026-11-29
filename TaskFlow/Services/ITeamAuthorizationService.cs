@@ -20,4 +20,9 @@ public interface ITeamAuthorizationService
     // Kişinin LİDERİ olduğu ekiplerin Id'leri (proje oluşturma/düzenleme listesi için).
     // Admin için TÜM ekiplerin Id'lerini döner.
     Task<List<int>> GetLeaderTeamIdsAsync(ClaimsPrincipal user);
+
+    // Kişi bu görevi (görev sayfasını ve yorumlarını) görebilir mi?
+    // Lider/Admin: projedeki her görevi; normal üye: sadece kendisine atanmış görevi.
+    // Görev yoksa false döner (önce görevin varlığını kontrol edip 404 verin).
+    Task<bool> CanViewTaskAsync(ClaimsPrincipal user, int taskId);
 }

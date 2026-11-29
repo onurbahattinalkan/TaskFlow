@@ -80,4 +80,30 @@ public class TeamAuthorizationService : ITeamAuthorizationService
             .Select(m => m.TeamId)
             .ToListAsync();
     }
+
+    public async Task<bool> CanViewTaskAsync(ClaimsPrincipal user, int taskId)
+    {
+        // Görevin hangi ekibe ait olduğu (görev → proje → ekip).
+        // (int?): görev yoksa 0 değil null gelsin
+        var teamId = await _context.Tasks
+            .Where(t => t.Id == taskId)
+            .Select(t => (int?)t.Project!.TeamId)
+            .FirstOrDefaultAsync();
+
+        if (teamId == null)
+            return false; // görev yok
+
+        // Lider ya da Admin: projedeki her görevi görür
+        if (await IsLeaderAsync(user, teamId.Value))
+            return true;
+
+        // Normal üye: hâlâ ekipte olmalı...
+        if (!await IsMemberAsync(user, teamId.Value))
+            return false;
+
+        // ...ve görev ona atanmış olmalı (başkalarının görevlerini göremez)
+        var userId = _userManager.GetUserId(user);
+        return await _context.TaskAssignments
+            .AnyAsync(a => a.TaskItemId == taskId && a.UserId == userId);
+    }
 }
