@@ -23,6 +23,16 @@
 
 <partial name="_TempDataAlerts" />
 
+
+@* Sürükle-bırak için: kaydetme adresi + anti-forgery token (kanban.js buradan okur) *@
+<div id="kanban-config" class="d-none" data-change-url="@Url.Action("ChangeStatus", "Tasks")">
+    @Html.AntiForgeryToken()
+</div>
+
+@* Sürükle-bırak hatası olursa kanban.js burada gösterir *@
+<div id="kanban-error" class="alert alert-danger d-none" role="alert"></div>
+
+
 @if (total == 0)
 {
     <div class="alert alert-info">Bu projede sana atanmış görev yok.</div>
@@ -56,3 +66,9 @@
         </div>
     }
 </div>
+
+
+@section Scripts {
+    @* Sürükle-bırak *@
+    <script src="~/js/kanban.js" asp-append-version="true"></script>
+}

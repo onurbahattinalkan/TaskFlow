@@ -50,7 +50,7 @@
 </div>
 
 @* ================= ATANANLAR ================= *@
-<div class="card shadow-sm mb-4">
+<div class="card shadow-sm mb-4" id="atananlar">
     <div class="card-header d-flex justify-content-between align-items-center">
         <span class="fw-semibold">Atananlar</span>
         <span class="badge text-bg-light border">@Model.Assignments.Count kişi</span>
@@ -93,7 +93,33 @@
                                 <span class="fw-semibold @remCss">@remText</span>
                             }
                         </td>
-                        <td><span class="badge @statusCss">@statusText</span></td>
+                                                <td>
+                            @if (a.IsMe)
+                            {
+                                @* Kendi satırı: durumu buradan değiştirir. Her buton farklı bir "status" değeri gönderir.
+                                   (form tag helper anti-forgery token'ı otomatik ekler) *@
+                                <form asp-action="ChangeStatus" method="post" class="d-inline">
+                                    <input type="hidden" name="assignmentId" value="@a.AssignmentId" />
+                                    <div class="btn-group btn-group-sm" role="group" aria-label="Durumu değiştir">
+                                        @foreach (var s in StatusHelper.All)
+                                        {
+                                            var color = StatusHelper.Color(s);
+                                            @* Şu anki durum dolu renkli ve tıklanamaz; diğerleri çerçeveli *@
+                                            <button type="submit" name="status" value="@((int)s)"
+                                                    class="btn @(s == a.Status ? "btn-" + color : "btn-outline-" + color)"
+                                                    disabled="@(s == a.Status)">
+                                                @StatusHelper.Text(s)
+                                            </button>
+                                        }
+                                    </div>
+                                </form>
+                            }
+                            else
+                            {
+                                @* Başkasının satırı: sadece rozet *@
+                                <span class="badge @statusCss">@statusText</span>
+                            }
+                        </td>
                     </tr>
                 }
             </tbody>
