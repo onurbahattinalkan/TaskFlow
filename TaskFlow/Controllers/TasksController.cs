@@ -70,7 +70,8 @@ public class TasksController : Controller
                 DueDate = a.DueDate,
                 AssignedAt = a.AssignedAt,
                 CreatedAt = a.TaskItem.CreatedAt,
-                Status = a.Status
+                Status = a.Status,
+                CommentCount = a.TaskItem.Comments.Count()
             })
             .ToListAsync();
 
@@ -576,7 +577,8 @@ public class TasksController : Controller
                     DueDate = a.DueDate,
                     AssignedAt = a.AssignedAt,
                     CreatedAt = a.TaskItem.CreatedAt,
-                    Status = a.Status
+                    Status = a.Status,
+                    CommentCount = a.TaskItem.Comments.Count()
                 }
             })
             .ToListAsync();

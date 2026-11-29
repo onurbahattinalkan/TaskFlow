@@ -14,8 +14,13 @@
             <div class="small text-muted mb-2 kanban-desc">@Model.Description</div>
         }
 
-        @* Kategori rozeti *@
+        @* Kategori rozeti + yorum sayısı *@
         <span class="badge mb-2" style="background-color: @Model.CategoryColor;">@Model.CategoryName</span>
+        @if (Model.CommentCount > 0)
+        {
+            <a asp-controller="Tasks" asp-action="Details" asp-route-id="@Model.TaskId" asp-fragment="yorumlar"
+               class="badge text-bg-light border text-decoration-none mb-2" title="Yorumlar">💬 @Model.CommentCount</a>
+        }
 
         @* Tarihler *@
         <div class="small text-muted">📌 Atanma: @TimeHelper.Format(Model.AssignedAt)</div>
