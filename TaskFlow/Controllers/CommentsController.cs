@@ -64,4 +64,35 @@ public class CommentsController : Controller
         // "#yorum-5" ile sayfa yeni yoruma kayar ve yorum kısa süre vurgulanır.
         return RedirectToAction("Details", "Tasks", new { id = comment.TaskItemId }, $"yorum-{comment.Id}");
     }
+
+    // POST: /Comments/Delete/7  →  Yorumu siler.
+    // Yazan kişi kendi yorumunu, görevin projesindeki Lider (ve sistem Admin'i) herkesinkini silebilir.
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id)
+    {
+        // Yorumu görevi ve projesiyle birlikte bul (lider kontrolü için ekip Id'si lazım)
+        var comment = await _context.Comments
+            .Include(c => c.TaskItem).ThenInclude(t => t!.Project)
+            .FirstOrDefaultAsync(c => c.Id == id);
+
+        if (comment == null)
+            return NotFound();
+
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        // Kendi yorumu ve görevi hâlâ görebiliyor (görevden/ekipten çıkarılmamış) → silebilir
+        var isOwner = comment.UserId == userId
+                      && await _teamAuth.CanViewTaskAsync(User, comment.TaskItemId);
+
+        // Değilse lider/Admin olmalı
+        if (!isOwner && !await _teamAuth.IsLeaderAsync(User, comment.TaskItem!.Project!.TeamId))
+            return Forbid();
+
+        _context.Comments.Remove(comment);
+        await _context.SaveChangesAsync();
+
+        TempData["CommentSuccess"] = "Yorum silindi.";
+        return RedirectToAction("Details", "Tasks", new { id = comment.TaskItemId }, "yorumlar");
+    }
 }

@@ -146,7 +146,8 @@ public class TasksController : Controller
                 CreatedAt = c.CreatedAt,
                 UserName = c.User!.UserName ?? "",
                 FullName = c.User.FullName,
-                IsMine = c.UserId == userId
+                IsMine = c.UserId == userId,
+                CanDelete = isManager || c.UserId == userId
             })
             .ToListAsync();
 

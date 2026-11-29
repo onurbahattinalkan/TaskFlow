@@ -18,6 +18,9 @@ public class CommentItem
     // Giriş yapan kişinin kendi yorumu mu? ("sen" rozeti ve vurgu için)
     public bool IsMine { get; set; }
 
+    // Sil butonu görünsün mü? Yazan kişi kendi yorumunu, Lider/Admin herkesinkini silebilir.
+    public bool CanDelete { get; set; }
+
     // Yuvarlak avatarın içindeki harf: kullanıcı adının ilk harfi (Türkçe büyük harf: i → İ)
     public string Initial =>
         string.IsNullOrEmpty(UserName) ? "?" : UserName[..1].ToUpper(CultureInfo.GetCultureInfo("tr-TR"));

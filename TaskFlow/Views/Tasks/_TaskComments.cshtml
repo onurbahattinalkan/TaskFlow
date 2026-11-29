@@ -8,6 +8,15 @@
     </div>
 
     <div class="card-body">
+        @* "Yorum silindi." mesajı: sayfa bu karta kaydığı için üstte değil burada gösterilir *@
+        @if (TempData["CommentSuccess"] is string commentSuccess)
+        {
+            <div class="alert alert-success alert-dismissible fade show py-2 small">
+                @commentSuccess
+                <button type="button" class="btn-close btn-sm" data-bs-dismiss="alert" aria-label="Kapat"></button>
+            </div>
+        }
+
         @if (!Model.Comments.Any())
         {
             <p class="text-muted mb-0">Henüz yorum yok. İlk yorumu sen yaz.</p>
@@ -31,6 +40,16 @@
                                     <span class="badge bg-primary-subtle text-primary-emphasis">sen</span>
                                 }
                                 <span class="small text-muted ms-auto">@TimeHelper.Format(c.CreatedAt)</span>
+
+                                @* Sil: sadece yazana ve lidere görünür (sunucu da ayrıca kontrol eder) *@
+                                @if (c.CanDelete)
+                                {
+                                    <form asp-controller="Comments" asp-action="Delete" asp-route-id="@c.Id" method="post" class="d-inline"
+                                          onsubmit="return confirm('Bu yorum silinecek. Emin misin?');">
+                                        <button type="submit" class="btn btn-link btn-sm p-0 text-danger text-decoration-none"
+                                                title="Yorumu sil">Sil</button>
+                                    </form>
+                                }
                             </div>
 
                             @* Razor metni otomatik kodlar (HTML/script çalışmaz); text-prewrap satır sonlarını korur *@
