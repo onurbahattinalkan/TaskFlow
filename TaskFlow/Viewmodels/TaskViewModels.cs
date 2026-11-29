@@ -73,6 +73,9 @@ public class TaskListRow
     public DateTime AssignedAt { get; set; }   // UTC
     public DateTime CreatedAt { get; set; }    // UTC (eşit deadline'da sıralama için)
     public TaskItemStatus Status { get; set; }
+
+    // Görevin yorum sayısı (listede "💬 3" rozeti; 0 ise gösterilmez)
+    public int CommentCount { get; set; }
 }
 
 // Bir kişinin görevleri (listede bir grup)

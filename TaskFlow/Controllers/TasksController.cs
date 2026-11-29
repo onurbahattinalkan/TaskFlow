@@ -70,7 +70,8 @@ public class TasksController : Controller
                 DueDate = a.DueDate,
                 AssignedAt = a.AssignedAt,
                 CreatedAt = a.TaskItem.CreatedAt,
-                Status = a.Status
+                Status = a.Status,
+                CommentCount = a.TaskItem.Comments.Count()
             })
             .ToListAsync();
 
@@ -95,6 +96,90 @@ public class TasksController : Controller
             Todo = rows.Where(r => r.Status == TaskItemStatus.Todo).ToList(),
             InProgress = rows.Where(r => r.Status == TaskItemStatus.InProgress).ToList(),
             Done = rows.Where(r => r.Status == TaskItemStatus.Done).ToList()
+        };
+
+        return View(model);
+    }
+
+    // GET: /Tasks/Details/5  →  Görev sayfası: görevin bilgileri, atananlar ve yorumlar
+    public async Task<IActionResult> Details(int id)
+    {
+        // Görevi projesi, ekibi ve kategorisiyle birlikte bul
+        var task = await _context.Tasks
+            .Include(t => t.Project).ThenInclude(p => p!.Team)
+            .Include(t => t.Category)
+            .FirstOrDefaultAsync(t => t.Id == id);
+
+        if (task == null)
+            return NotFound();
+
+        // Lider/Admin projedeki her görevi, normal üye sadece kendisine atananı görebilir
+        if (!await _teamAuth.CanViewTaskAsync(User, task.Id))
+            return Forbid();
+
+        var project = task.Project!;
+        var isManager = await _teamAuth.IsLeaderAsync(User, project.TeamId);
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        // Görevin atandığı kişiler, deadline'ı en yakın olan üstte
+        var assignments = await _context.TaskAssignments
+            .Where(a => a.TaskItemId == task.Id)
+            .OrderBy(a => a.DueDate)
+            .Select(a => new TaskDetailsAssignmentRow
+            {
+                UserName = a.User!.UserName ?? "",
+                FullName = a.User.FullName,
+                DueDate = a.DueDate,
+                AssignedAt = a.AssignedAt,
+                Status = a.Status,
+                IsMe = a.UserId == userId
+            })
+            .ToListAsync();
+
+        // Yorumlar: eskiden yeniye. Aynı anda yazılanlarda Id sırası bozulmasın diye ThenBy(Id)
+        var comments = await _context.Comments
+            .Where(c => c.TaskItemId == task.Id)
+            .OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)
+            .Select(c => new CommentItem
+            {
+                Id = c.Id,
+                Text = c.Text,
+                CreatedAt = c.CreatedAt,
+                UserName = c.User!.UserName ?? "",
+                FullName = c.User.FullName,
+                IsMine = c.UserId == userId,
+                CanDelete = isManager || c.UserId == userId
+            })
+            .ToListAsync();
+
+        // Sol menü: yönetici "Görevler"den, üye "Görevlerim"den gelmiştir
+        ViewData["ProjectNav"] = new ProjectNavViewModel
+        {
+            ProjectId = project.Id,
+            ProjectName = project.Name,
+            TeamName = project.Team?.Name ?? "",
+            IsManager = isManager,
+            ActiveTab = isManager ? ProjectTabs.Tasks : ProjectTabs.MyTasks
+        };
+
+        var model = new TaskDetailsViewModel
+        {
+            TaskId = task.Id,
+            ProjectId = project.Id,
+            Title = task.Title,
+            Description = task.Description,
+            CategoryName = task.Category?.Name ?? "",
+            CategoryColor = task.Category?.Color ?? CategoryColors.Default,
+            CreatedAt = task.CreatedAt,
+            IsManager = isManager,
+            Assignments = assignments,
+            Comments = comments,
+            // Yorum kaydedilemediyse yazılan metin kaybolmasın (CommentsController TempData'ya koyar)
+            NewComment = new CommentCreateViewModel
+            {
+                TaskItemId = task.Id,
+                Text = TempData["CommentDraft"] as string ?? ""
+            }
         };
 
         return View(model);
@@ -492,7 +577,8 @@ public class TasksController : Controller
                     DueDate = a.DueDate,
                     AssignedAt = a.AssignedAt,
                     CreatedAt = a.TaskItem.CreatedAt,
-                    Status = a.Status
+                    Status = a.Status,
+                    CommentCount = a.TaskItem.Comments.Count()
                 }
             })
             .ToListAsync();
