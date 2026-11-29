@@ -1,5 +1,9 @@
 @* Kanban panosundaki TEK bir kart. data-id: atama Id'si (7. aşamada sürükle-bırak kullanacak) *@
 @model TaskListRow
+@{
+    // İşlemden sonra dönülecek adres: şu anki sayfa (örn. /Tasks/My?projectId=3)
+    var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+}
 
 <div class="card kanban-card shadow-sm mb-2" data-id="@Model.AssignmentId"
      style="border-left: 5px solid @Model.CategoryColor;">
@@ -38,5 +42,33 @@
                 <span class="@css">@text</span>
             }
         </div>
+        
+        @* Durum değiştirme menüsü: telefonda da çalışır (sürükle-bırak dokunmatikte çalışmaz).
+           Menüdeki her seçenek bir submit butonu; hangisine basılırsa onun "status" değeri gider. *@
+        <form asp-controller="Tasks" asp-action="ChangeStatus" method="post" class="dropdown mt-2">
+            <input type="hidden" name="assignmentId" value="@Model.AssignmentId" />
+            <input type="hidden" name="returnUrl" value="@returnUrl" />
+
+            @* Menüyü açan buton (type="button": formu göndermez, sadece menüyü açar) *@
+            <button type="button" class="btn btn-sm btn-light border dropdown-toggle w-100"
+                    data-bs-toggle="dropdown" aria-expanded="false">
+                Durumu değiştir
+            </button>
+
+            <ul class="dropdown-menu w-100">
+                @foreach (var s in StatusHelper.All)
+                {
+                    // Kartın zaten olduğu durumu listeleme
+                    if (s == Model.Status)
+                        continue;
+
+                    <li>
+                        <button type="submit" name="status" value="@((int)s)" class="dropdown-item">
+                            → @StatusHelper.Text(s)
+                        </button>
+                    </li>
+                }
+            </ul>
+        </form>
     </div>
 </div>
