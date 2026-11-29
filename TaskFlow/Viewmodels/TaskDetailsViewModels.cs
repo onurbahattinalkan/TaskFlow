@@ -35,4 +35,7 @@ public class TaskDetailsViewModel
 
     // Görevin yorumları, eskiden yeniye (sohbet gibi yukarıdan aşağı okunur)
     public List<CommentItem> Comments { get; set; } = new();
+
+    // Sayfanın altındaki "Yorum yaz" formu
+    public CommentCreateViewModel NewComment { get; set; } = new();
 }

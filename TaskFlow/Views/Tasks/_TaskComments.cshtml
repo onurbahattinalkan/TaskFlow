@@ -1,4 +1,4 @@
-@* Görev sayfasının "Yorumlar" kartı: yorum listesi *@
+@* Görev sayfasının "Yorumlar" kartı: yorum listesi + yorum yazma formu *@
 @model TaskDetailsViewModel
 
 <div class="card shadow-sm mb-4" id="yorumlar">
@@ -40,5 +40,29 @@
                 }
             </ul>
         }
+    </div>
+
+    @* ---------- YORUM YAZ ---------- *@
+    <div class="card-footer bg-white" id="yorum-yaz">
+        <form asp-controller="Comments" asp-action="Create" method="post" id="comment-form">
+            <input type="hidden" asp-for="NewComment.TaskItemId" />
+
+            @* Sunucu tarafı hata (JavaScript kapalıysa) *@
+            @if (TempData["CommentError"] is string commentError)
+            {
+                <div class="alert alert-danger py-2 small">@commentError</div>
+            }
+
+            <label asp-for="NewComment.Text" class="form-label fw-semibold">Yorum yaz</label>
+            <textarea asp-for="NewComment.Text" class="form-control" rows="3" maxlength="1000"
+                      placeholder="Soru sor, ilerlemeyi paylaş, not bırak…"></textarea>
+            <span asp-validation-for="NewComment.Text" class="text-danger small"></span>
+
+            <div class="d-flex justify-content-between align-items-center mt-2">
+                @* Karakter sayacı (JavaScript günceller) *@
+                <span class="small text-muted"><span id="comment-length">0</span> / 1000 · Ctrl+Enter ile gönder</span>
+                <button type="submit" class="btn btn-primary" id="comment-submit">Gönder</button>
+            </div>
+        </form>
     </div>
 </div>

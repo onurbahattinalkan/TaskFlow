@@ -103,3 +103,51 @@
 
 @* ================= YORUMLAR ================= *@
 <partial name="_TaskComments" model="Model" />
+
+@section Scripts {
+    @* Yorum formunun tarayıcıda doğrulanması (boş / 1000 karakterden uzun) *@
+    <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        (function () {
+            const form = document.getElementById('comment-form');
+            const textarea = form.querySelector('textarea');
+            const lengthEl = document.getElementById('comment-length');
+            const submitBtn = document.getElementById('comment-submit');
+
+            // Karakter sayacı: her tuşta güncellenir, sınıra yaklaşınca kırmızı olur
+            function updateLength() {
+                const n = textarea.value.length;
+                lengthEl.textContent = n;
+                lengthEl.classList.toggle('text-danger', n > 900);
+            }
+            textarea.addEventListener('input', updateLength);
+            updateLength();   // taslak geri geldiyse sayaç doğru başlasın
+
+            // Ctrl+Enter (Mac'te Cmd+Enter) ile gönder. requestSubmit doğrulamayı da çalıştırır.
+            textarea.addEventListener('keydown', e => {
+                if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault();
+                    form.requestSubmit();
+                }
+            });
+
+            // Çift tıklamada yorum iki kez gitmesin: geçerliyse butonu kilitle
+            form.addEventListener('submit', () => {
+                if (!window.jQuery || $(form).valid()) {
+                    submitBtn.disabled = true;
+                    submitBtn.textContent = 'Gönderiliyor…';
+                }
+            });
+
+            // Tarayıcının "Geri" tuşuyla dönülürse buton kilitli kalmasın
+            window.addEventListener('pageshow', () => {
+                submitBtn.disabled = false;
+                submitBtn.textContent = 'Gönder';
+            });
+
+            // Hata varsa (sunucudan döndüyse) imleç doğrudan kutuda olsun
+            if (location.hash === '#yorum-yaz') textarea.focus();
+        })();
+    </script>
+}

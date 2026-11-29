@@ -171,7 +171,13 @@ public class TasksController : Controller
             CreatedAt = task.CreatedAt,
             IsManager = isManager,
             Assignments = assignments,
-            Comments = comments
+            Comments = comments,
+            // Yorum kaydedilemediyse yazılan metin kaybolmasın (CommentsController TempData'ya koyar)
+            NewComment = new CommentCreateViewModel
+            {
+                TaskItemId = task.Id,
+                Text = TempData["CommentDraft"] as string ?? ""
+            }
         };
 
         return View(model);

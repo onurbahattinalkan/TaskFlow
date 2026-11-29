@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using TaskFlow.Helpers;
 
@@ -32,4 +33,18 @@ public class CommentItem
             return colors[sum % colors.Count];
         }
     }
+}
+
+// Görev sayfasındaki "Yorum yaz" formu
+public class CommentCreateViewModel
+{
+    // Yorumun yazıldığı görev (gizli alan)
+    public int TaskItemId { get; set; }
+
+    // Comment modelindeki kurallarla aynı: zorunlu, en fazla 1000 karakter.
+    // [Required] sadece boşluklardan oluşan metni de boş sayar.
+    [Required(ErrorMessage = "Yorum boş olamaz.")]
+    [StringLength(1000, ErrorMessage = "Yorum en fazla 1000 karakter olabilir.")]
+    [Display(Name = "Yorum")]
+    public string Text { get; set; } = string.Empty;
 }
