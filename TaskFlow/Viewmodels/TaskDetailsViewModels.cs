@@ -32,4 +32,7 @@ public class TaskDetailsViewModel
 
     // Görevin atandığı kişiler (Lider/Admin herkesi, üye de aynı görevdeki herkesi görür)
     public List<TaskDetailsAssignmentRow> Assignments { get; set; } = new();
+
+    // Görevin yorumları, eskiden yeniye (sohbet gibi yukarıdan aşağı okunur)
+    public List<CommentItem> Comments { get; set; } = new();
 }

@@ -176,3 +176,49 @@ body {
     white-space: pre-line;
     overflow-wrap: anywhere;
 }
+/* ---------- Yorumlar ---------- */
+/* Bir yorum: solda avatar, sağda isim + metin */
+.comment {
+    display: flex;
+    gap: .75rem;
+    padding: .75rem;
+    border-radius: .5rem;
+}
+
+    /* Yorumların arasına ince çizgi */
+    .comment + .comment {
+        border-top: 1px solid #e9ecef;
+    }
+
+/* Kişinin kendi yorumları hafif mavi zeminli */
+.comment-mine {
+    background: #f3f8ff;
+}
+
+/* Yeni eklenen yoruma gelindiğinde (adres #yorum-5) kısa süre sarı yanıp söner */
+.comment:target {
+    animation: comment-flash 2s ease-out;
+}
+
+@keyframes comment-flash {
+    from {
+        background: #fff3cd;
+    }
+}
+
+/* Yuvarlak avatar (ilk harf) */
+.comment-avatar {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    color: #fff;
+    font-weight: 600;
+    display: grid;
+    place-items: center;
+}
+
+/* Flex içindeki metin kutusu taşmasın (uzun kelimeler alt satıra geçsin) */
+.min-w-0 {
+    min-width: 0;
+}

@@ -100,7 +100,7 @@ public class TasksController : Controller
         return View(model);
     }
 
-    // GET: /Tasks/Details/5  →  Görev sayfası: görevin bilgileri ve atananlar
+    // GET: /Tasks/Details/5  →  Görev sayfası: görevin bilgileri, atananlar ve yorumlar
     public async Task<IActionResult> Details(int id)
     {
         // Görevi projesi, ekibi ve kategorisiyle birlikte bul
@@ -135,6 +135,21 @@ public class TasksController : Controller
             })
             .ToListAsync();
 
+        // Yorumlar: eskiden yeniye. Aynı anda yazılanlarda Id sırası bozulmasın diye ThenBy(Id)
+        var comments = await _context.Comments
+            .Where(c => c.TaskItemId == task.Id)
+            .OrderBy(c => c.CreatedAt).ThenBy(c => c.Id)
+            .Select(c => new CommentItem
+            {
+                Id = c.Id,
+                Text = c.Text,
+                CreatedAt = c.CreatedAt,
+                UserName = c.User!.UserName ?? "",
+                FullName = c.User.FullName,
+                IsMine = c.UserId == userId
+            })
+            .ToListAsync();
+
         // Sol menü: yönetici "Görevler"den, üye "Görevlerim"den gelmiştir
         ViewData["ProjectNav"] = new ProjectNavViewModel
         {
@@ -155,7 +170,8 @@ public class TasksController : Controller
             CategoryColor = task.Category?.Color ?? CategoryColors.Default,
             CreatedAt = task.CreatedAt,
             IsManager = isManager,
-            Assignments = assignments
+            Assignments = assignments,
+            Comments = comments
         };
 
         return View(model);

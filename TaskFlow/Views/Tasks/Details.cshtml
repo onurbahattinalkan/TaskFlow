@@ -1,4 +1,4 @@
-@* Görev sayfası: görevin bilgileri ve atananlar *@
+@* Görev sayfası: görevin bilgileri, atananlar ve yorumlar *@
 @model TaskDetailsViewModel
 
 @{
@@ -100,3 +100,6 @@
         </table>
     </div>
 </div>
+
+@* ================= YORUMLAR ================= *@
+<partial name="_TaskComments" model="Model" />
