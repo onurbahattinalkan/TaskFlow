@@ -1,15 +1,22 @@
-@* Kanban panosundaki TEK bir kart. data-id: atama Id'si (7. aşamada sürükle-bırak kullanacak) *@
+@* Kanban panosundaki TEK bir kart. data-id: atama Id'si (sürükle-bırak kullanır) *@
 @model TaskListRow
 @{
     // İşlemden sonra dönülecek adres: şu anki sayfa (örn. /Tasks/My?projectId=3)
     var returnUrl = $"{Context.Request.Path}{Context.Request.QueryString}";
+
+    // Kalan süre metni ve rengi (kart Biten'e geçerse CSS gizler)
+    var (remText, remCss) = TimeHelper.Remaining(Model.DueDate);
 }
 
-<div class="card kanban-card shadow-sm mb-2" data-id="@Model.AssignmentId"
+@* draggable="true": kart tutulup sürüklenebilir
+   (3c) data-status: kartın şu anki durumu (0/1/2). Sürükle-bırakta JavaScript bunu değiştirir,
+   CSS de buna bakarak "✓ Tamamlandı"yı ve menü seçeneklerini gösterir/gizler. *@
+<div class="card kanban-card shadow-sm mb-2" data-id="@Model.AssignmentId" data-status="@((int)Model.Status)" draggable="true"
      style="border-left: 5px solid @Model.CategoryColor;">
     <div class="card-body p-2">
-        @* Görev adı en üstte; tıklayınca görev sayfası (yorumlar) açılır *@
-        <a asp-controller="Tasks" asp-action="Details" asp-route-id="@Model.TaskId"
+        @* Görev adı en üstte; tıklayınca görev sayfası (yorumlar) açılır.
+           draggable="false": linkten tutunca linkin adresi değil KARTIN kendisi sürüklensin *@
+        <a asp-controller="Tasks" asp-action="Details" asp-route-id="@Model.TaskId" draggable="false"
            class="d-block fw-semibold mb-1 text-body text-decoration-none">@Model.Title</a>
 
         @* Açıklama varsa kısa hali *@
@@ -22,7 +29,7 @@
         <span class="badge mb-2" style="background-color: @Model.CategoryColor;">@Model.CategoryName</span>
         @if (Model.CommentCount > 0)
         {
-            <a asp-controller="Tasks" asp-action="Details" asp-route-id="@Model.TaskId" asp-fragment="yorumlar"
+            <a asp-controller="Tasks" asp-action="Details" asp-route-id="@Model.TaskId" asp-fragment="yorumlar" draggable="false"
                class="badge text-bg-light border text-decoration-none mb-2" title="Yorumlar">💬 @Model.CommentCount</a>
         }
 
@@ -30,19 +37,12 @@
         <div class="small text-muted">📌 Atanma: @TimeHelper.Format(Model.AssignedAt)</div>
         <div class="small text-muted">⏰ Deadline: @TimeHelper.Format(Model.DueDate)</div>
 
-        @* Kalan süre (bitmiş görevde "Tamamlandı") *@
+        @* (3c) İkisi de çizilir; hangisinin görüneceğine CSS karar verir (data-status="2" → Tamamlandı) *@
         <div class="small fw-semibold mt-1">
-            @if (Model.Status == TaskItemStatus.Done)
-            {
-                <span class="text-success">✓ Tamamlandı</span>
-            }
-            else
-            {
-                var (text, css) = TimeHelper.Remaining(Model.DueDate);
-                <span class="@css">@text</span>
-            }
+            <span class="text-success show-if-done">✓ Tamamlandı</span>
+            <span class="@remCss hide-if-done">@remText</span>
         </div>
-        
+
         @* Durum değiştirme menüsü: telefonda da çalışır (sürükle-bırak dokunmatikte çalışmaz).
            Menüdeki her seçenek bir submit butonu; hangisine basılırsa onun "status" değeri gider. *@
         <form asp-controller="Tasks" asp-action="ChangeStatus" method="post" class="dropdown mt-2">
@@ -58,11 +58,8 @@
             <ul class="dropdown-menu w-100">
                 @foreach (var s in StatusHelper.All)
                 {
-                    // Kartın zaten olduğu durumu listeleme
-                    if (s == Model.Status)
-                        continue;
-
-                    <li>
+                    @* (3c) Üç seçenek de çizilir; kartın şu anki durumununki CSS ile gizlenir *@
+                    <li class="status-option-@((int)s)">
                         <button type="submit" name="status" value="@((int)s)" class="dropdown-item">
                             → @StatusHelper.Text(s)
                         </button>

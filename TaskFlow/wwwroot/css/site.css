@@ -170,6 +170,46 @@ body {
     overflow: hidden;
 }
 
+/* ---------- Sürükle-bırak ---------- */
+/* Kartın üstüne gelince "tutulabilir" el imleci */
+.kanban-card[draggable="true"] {
+    cursor: grab;
+}
+
+/* Sürüklenen kart yarı saydam */
+.kanban-card.dragging {
+    opacity: .4;
+}
+
+/* Kart üzerine getirilen sütun: açık mavi zemin + kesikli çerçeve */
+.kanban-column.drag-over {
+    background: #e7f1ff;
+    outline: 2px dashed #0d6efd;
+    outline-offset: -4px;
+    border-radius: .5rem;
+}
+
+/* Sunucuya kaydedilirken kart soluk ve tıklanamaz */
+.kanban-card.saving {
+    opacity: .6;
+    pointer-events: none;
+}
+
+/* Kartın durumuna (data-status: 0 Yapılacak, 1 Devam, 2 Tamamlandı) göre göster/gizle */
+
+/* Bitmiş kartta kalan süre gizli; bitmemiş kartta "✓ Tamamlandı" gizli */
+.kanban-card[data-status="2"] .hide-if-done,
+.kanban-card:not([data-status="2"]) .show-if-done {
+    display: none;
+}
+
+/* "Durumu değiştir" menüsünde kartın zaten olduğu durum gizli */
+.kanban-card[data-status="0"] .status-option-0,
+.kanban-card[data-status="1"] .status-option-1,
+.kanban-card[data-status="2"] .status-option-2 {
+    display: none;
+}
+
 /* ---------- Görev sayfası ---------- */
 /* Açıklamadaki satır sonları korunsun, uzun kelimeler taşmasın */
 .text-prewrap {
