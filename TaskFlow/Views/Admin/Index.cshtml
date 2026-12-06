@@ -54,10 +54,8 @@
         <a class="btn btn-outline-primary" asp-controller="Teams" asp-action="Index">👥 Ekiplerim</a>
         <a class="btn btn-outline-primary" asp-controller="Projects" asp-action="Index">📁 Projeler</a>
 
-        @* Henüz yazılmamış sayfalar: tıklanamaz.
-           6. haftada → <a class="btn btn-outline-primary" asp-controller="Admin" asp-action="...">
-           7. haftada → aynı şekilde Tüm Projeler *@
-        <span class="btn btn-outline-secondary disabled" aria-disabled="true">🔑 Rol Yönetimi · yakında</span>
+        <a class="btn btn-outline-primary" asp-controller="Admin" asp-action="Roles">🔑 Rol Yönetimi</a>
+        @* Henüz yazılmamış sayfa: tıklanamaz. 7. haftada <a ... asp-action="..."> olacak *@
         <span class="btn btn-outline-secondary disabled" aria-disabled="true">🗂️ Tüm Projeler · yakında</span>
     </div>
 </div>

@@ -65,6 +65,18 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.SlidingExpiration = true;
 });
 
+
+// Güvenlik damgası kontrolü (SecurityStampValidator):
+// Giriş çerezi belirli aralıklarla veritabanıyla karşılaştırılır ve kullanıcının rolleri yeniden okunur.
+// Varsayılan aralık 30 dakika; sıfır yapınca HER istekte kontrol edilir.
+// Böylece Admin birinin rolünü değiştirdiğinde o kişi çıkış yapmadan,
+// bir sonraki tıklamasında yeni rolüyle devam eder.
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+{
+    options.ValidationInterval = TimeSpan.Zero;
+});
+
+
 // "EmailSettings" bölümünü EmailSettings sınıfına bağla
 builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("EmailSettings"));
 
