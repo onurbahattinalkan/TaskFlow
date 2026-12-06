@@ -6,4 +6,9 @@ public static class AppRoles
 {
     public const string Admin = "Admin"; // site yöneticisi: tüm kullanıcıları/ekipleri görür
     public const string User = "User";   // kayıt olan herkes
+
+    // Tüm roller, açılır listede görünecek sırayla.
+    // Rol sayfasındaki <select> buradan doldurulur; ChangeRole da gelen rolün bu listede olup olmadığına bakacak.
+    public static readonly string[] All = { Admin, User };
+
 }

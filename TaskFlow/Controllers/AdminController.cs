@@ -83,4 +83,52 @@ public class AdminController : Controller
         return View(model);
     }
 
+
+    // ------------------------------------------------------------------
+    // GET /Admin/Roles  → kullanıcıların sistem rolünü değiştirme sayfası
+    // ------------------------------------------------------------------
+    [HttpGet]
+    public async Task<IActionResult> Roles()
+    {
+        // Giriş yapan Admin'in Id'si: kendi satırını kilitlemek için
+        var myId = _userManager.GetUserId(User);
+
+        // Kullanıcıları kullanıcı adına göre sıralı al (Index'teki gibi)
+        var users = await _userManager.Users
+            .OrderBy(u => u.UserName)
+            .ToListAsync();
+
+        var model = new RoleManagementViewModel();
+
+        foreach (var user in users)
+        {
+            // Roller ayrı tabloda; kullanıcı başına bir sorgu (az kullanıcı için sorun değil)
+            var roles = await _userManager.GetRolesAsync(user);
+
+            model.Users.Add(new UserRoleRowViewModel
+            {
+                Id = user.Id,
+                UserName = user.UserName ?? string.Empty,
+                FullName = user.FullName,
+                Email = user.Email ?? string.Empty,
+                CurrentRole = MainRole(roles),
+                IsMe = user.Id == myId
+            });
+        }
+
+        return View(model);
+    }
+
+    // Kullanıcının rol listesinden tek bir "ana rol" çıkarır.
+    // Admin rolü varsa Admin sayılır (daha yetkili olan); yoksa User; hiçbiri yoksa boş metin.
+    // 3. adımda ChangeRole metodu da bunu kullanacak.
+    private static string MainRole(IList<string> roles)
+    {
+        if (roles.Contains(AppRoles.Admin)) return AppRoles.Admin;
+        if (roles.Contains(AppRoles.User)) return AppRoles.User;
+        return string.Empty;
+    }
+
+
+
 }
