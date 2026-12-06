@@ -262,3 +262,25 @@ body {
 .min-w-0 {
     min-width: 0;
 }
+/* ---------- Görev listesi: durum filtresi ---------- */
+/* Sekmeler biraz küçük olsun */
+.task-filter-tabs .nav-link {
+    padding: .25rem .75rem;
+    font-size: .875rem;
+}
+
+/* Seçili (mavi) sekmede sayı rozeti zeminden ayrışsın diye beyaz çerçeve */
+.task-filter-tabs .nav-link.active .badge {
+    box-shadow: 0 0 0 1px #fff;
+}
+
+/* Arama kutusu: geniş ekranda sağda sabit genişlik, telefonda tam satır */
+.task-search {
+    width: 100%;
+}
+
+@media (min-width: 768px) {
+    .task-search {
+        width: 22rem;
+    }
+}

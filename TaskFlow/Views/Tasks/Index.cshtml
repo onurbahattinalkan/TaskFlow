@@ -5,8 +5,19 @@
     ViewData["Title"] = "Görevler · " + Model.ProjectName;
     Layout = "_ProjectLayout";
 
-    // Form açık mı gelsin? Hata varsa ya da hiç görev yoksa açık.
-    var showForm = !ViewData.ModelState.IsValid || !Model.Groups.Any();
+    // Şu anki (filtreli) listenin adresi. Silme formları bunu returnUrl olarak gönderir,
+    // silmeden sonra aynı filtreye/aramaya dönülür. Request.Path yerine bunu kuruyoruz çünkü
+    // hatalı "Yeni Görev" gönderiminden sonra sayfa /Tasks/Create adresinde durur.
+    var listUrl = Url.Action("Index", new
+    {
+        projectId = Model.ProjectId,
+        status = Model.Filter.Status == TaskStatusFilter.All ? null : Model.Filter.Status.ToString(),
+        q = Model.Filter.Search
+    });
+
+    // Form açık mı gelsin? Hata varsa ya da projede hiç görev yoksa açık.
+    // (Groups'a bakmıyoruz: filtreye uyan görev yoksa Groups boş olur ama projede görev vardır.)
+    var showForm = !ViewData.ModelState.IsValid || Model.TotalCount == 0;
 
     // Durum rozetinin yazısı ve rengi
     (string Text, string Css) StatusBadge(TaskItemStatus s) => s switch
@@ -44,10 +55,86 @@
     </div>
 </div>
 
+@* ================= FİLTRE ÇUBUĞU: durum sekmeleri + arama ================= *@
+@if (Model.TotalCount > 0)
+{
+    <div class="card shadow-sm mb-3">
+        <div class="card-body py-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                @* Durum sekmeleri: her biri bir link (?status=...). Sayfa sunucuda filtrelenmiş gelir,
+                   adres paylaşılabilir ve geri tuşuyla önceki filtreye dönülebilir.
+                   Sekmeye tıklayınca arama kaybolmasın diye q de linke eklenir. *@
+                <ul class="nav nav-pills task-filter-tabs flex-wrap gap-1" aria-label="Duruma göre filtrele">
+                    @foreach (var f in TaskListFilter.All)
+                    {
+                        var active = Model.Filter.Status == f;
+                        <li class="nav-item">
+                            @* Değeri null olan route değeri adrese eklenmez (Tümü → status yok, arama yok → q yok) *@
+                            <a class="nav-link @(active ? "active" : "")"
+                               asp-action="Index"
+                               asp-route-projectId="@Model.ProjectId"
+                               asp-route-status="@(f == TaskStatusFilter.All ? null : f.ToString())"
+                               asp-route-q="@Model.Filter.Search">
+                                @TaskListFilter.Text(f)
+                                <span class="badge rounded-pill ms-1 @TaskListFilter.BadgeCss(f)">@Model.Filter.Counts.GetValueOrDefault(f)</span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+
+                @* Arama: GET formu → /Tasks?projectId=1&status=...&q=... (seçili sekme korunur) *@
+                <form asp-action="Index" method="get" role="search" class="task-search ms-md-auto d-flex gap-2">
+                    <input type="hidden" name="projectId" value="@Model.ProjectId" />
+                    @if (Model.Filter.Status != TaskStatusFilter.All)
+                    {
+                        <input type="hidden" name="status" value="@Model.Filter.Status" />
+                    }
+                    <input type="search" name="q" value="@Model.Filter.Search" maxlength="@SearchHelper.MaxLength"
+                           class="form-control form-control-sm" placeholder="Görev, kategori ya da kişi ara…"
+                           aria-label="Görevlerde ara" />
+                    <button type="submit" class="btn btn-sm btn-outline-primary">Ara</button>
+                </form>
+            </div>
+
+            @* Filtre ya da arama varsa: kaç atama gösterildiği + hepsini kaldırma linki *@
+            @if (Model.Filter.IsActive)
+            {
+                <div class="small text-muted mt-2">
+                    @if (Model.Filter.Search != null)
+                    {
+                        <span>“@Model.Filter.Search” araması ·</span>
+                    }
+                    @Model.TotalCount atamadan <strong>@Model.Filter.ShownCount</strong> tanesi gösteriliyor ·
+                    <a asp-action="Index" asp-route-projectId="@Model.ProjectId">Filtreleri temizle</a>
+                </div>
+            }
+        </div>
+    </div>
+}
+
 @* ================= KİŞİYE GÖRE GRUPLU LİSTE ================= *@
-@if (!Model.Groups.Any())
+@if (Model.TotalCount == 0)
 {
     <div class="alert alert-info">Bu projede henüz görev yok. Yukarıdaki formdan ilk görevi oluştur.</div>
+}
+else if (!Model.Groups.Any())
+{
+    @* Projede görev var ama seçili filtreye / aramaya uyan yok *@
+    <div class="alert alert-secondary">
+        @if (Model.Filter.Search == null)
+        {
+            <text>Bu filtreye uyan görev yok.</text>
+        }
+        else if (Model.Filter.Status == TaskStatusFilter.All)
+        {
+            <text>“@Model.Filter.Search” aramasına uyan görev yok.</text>
+        }
+        else
+        {
+            <text>“@Model.Filter.Search” aramasına ve seçili filtreye uyan görev yok.</text>
+        }
+        <a asp-action="Index" asp-route-projectId="@Model.ProjectId" class="alert-link">Tüm görevleri göster</a>
+    </div>
 }
 else
 {
@@ -63,6 +150,7 @@ else
            (Tablonun içinde satır silme formları olduğu için iç içe form kullanamıyoruz.) *@
         <form id="bulk-delete-form" asp-action="DeleteAssignments" method="post" class="ms-auto">
             <input type="hidden" name="projectId" value="@Model.ProjectId" />
+            <input type="hidden" name="returnUrl" value="@listUrl" />
             <button type="submit" class="btn btn-sm btn-danger" id="bulk-delete-btn" disabled>Seçilenleri sil</button>
         </form>
     </div>
@@ -137,6 +225,7 @@ else
                                 @* Satır silme: görevi SADECE bu kişiden kaldırır *@
                                 <form asp-action="DeleteAssignment" asp-route-id="@r.AssignmentId" method="post" class="d-inline"
                                       onsubmit="return confirm('“@r.Title” görevi sadece @g.UserName kişisinden kaldırılacak. Emin misin?');">
+                                    <input type="hidden" name="returnUrl" value="@listUrl" />
                                     <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
                                 </form>
                             </td>

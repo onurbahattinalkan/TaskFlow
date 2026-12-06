@@ -23,8 +23,13 @@ public class TasksController : Controller
         _teamAuth = teamAuth;
     }
 
-    // GET: /Tasks?projectId=1  →  Yönetici görev sayfası (form + gruplu liste)
-    public async Task<IActionResult> Index(int projectId)
+    // GET: /Tasks?projectId=1                     →  Yönetici görev sayfası (form + gruplu liste)
+    // GET: /Tasks?projectId=1&status=InProgress   →  Sadece "Devam Ediyor" durumundaki atamalar
+    // GET: /Tasks?projectId=1&q=rapor             →  Başlık, açıklama, kategori ya da kişide "rapor" geçenler
+    // status'ü enum yerine string alıyoruz: adrese elle "status=abc" yazılırsa model binding
+    // ModelState'e hata ekler ve sayfadaki "Yeni Görev" formu hatalıymış gibi açılırdı.
+    // Kendimiz çevirince tanınmayan değer sessizce "Tümü" olur.
+    public async Task<IActionResult> Index(int projectId, string? status, string? q)
     {
         var project = await FindProjectAsync(projectId);
         if (project == null)
@@ -38,12 +43,21 @@ public class TasksController : Controller
         if (!await _teamAuth.IsLeaderAsync(User, project.TeamId))
             return RedirectToAction("My", new { projectId });
 
-        var model = await BuildManageModelAsync(project, new TaskCreateViewModel { ProjectId = project.Id });
+        // Adres çubuğundaki filtre
+        var filter = new TaskListFilter
+        {
+            Status = TaskListFilter.Parse(status),
+            Search = SearchHelper.Clean(q)
+        };
+
+        var model = await BuildManageModelAsync(project, new TaskCreateViewModel { ProjectId = project.Id }, filter);
         return View(model);
     }
 
-    // GET: /Tasks/My?projectId=1  →  Giriş yapan kişinin Kanban panosu
-    public async Task<IActionResult> My(int projectId)
+    // GET: /Tasks/My?projectId=1          →  Giriş yapan kişinin Kanban panosu
+    // GET: /Tasks/My?projectId=1&q=rapor  →  Sadece adı, açıklaması ya da kategorisinde "rapor" geçen kartlar
+    // (Durum filtresi burada yok: sütunlar zaten duruma göre.)
+    public async Task<IActionResult> My(int projectId, string? q)
     {
         var project = await FindProjectAsync(projectId);
         if (project == null)
@@ -75,6 +89,17 @@ public class TasksController : Controller
             })
             .ToListAsync();
 
+        // Kişinin bu projedeki tüm görev sayısı (aramadan önce)
+        var totalCount = rows.Count;
+
+        // Arama (görev listesindekiyle aynı kurallar: Türkçe karakter ve büyük/küçük harf duyarsız)
+        var search = SearchHelper.Clean(q);
+        var words = SearchHelper.Words(search);
+        if (words.Length > 0)
+        {
+            rows = rows.Where(r => SearchHelper.Matches(words, r.Title, r.Description, r.CategoryName)).ToList();
+        }
+
         // Varsayılan sıralama: deadline artan, eşitse önce oluşturulan üstte
         rows = rows.OrderBy(r => r.DueDate).ThenBy(r => r.CreatedAt).ToList();
 
@@ -93,6 +118,8 @@ public class TasksController : Controller
         {
             ProjectId = project.Id,
             ProjectName = project.Name,
+            Search = search,
+            TotalCount = totalCount,
             Todo = rows.Where(r => r.Status == TaskItemStatus.Todo).ToList(),
             InProgress = rows.Where(r => r.Status == TaskItemStatus.InProgress).ToList(),
             Done = rows.Where(r => r.Status == TaskItemStatus.Done).ToList()
@@ -418,9 +445,10 @@ public class TasksController : Controller
 
     
     // POST: /Tasks/DeleteAssignment/12  →  Görevi SADECE bu kişiden kaldır
+    // returnUrl: silmeden sonra dönülecek liste adresi (filtre ve arama kaybolmasın diye)
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteAssignment(int id)
+    public async Task<IActionResult> DeleteAssignment(int id, string? returnUrl)
     {
         // Atamayı görevi, projesi ve kişisiyle birlikte bul (mesaj ve yetki için)
         var assignment = await _context.TaskAssignments
@@ -445,14 +473,15 @@ public class TasksController : Controller
         TempData["Success"] = $"\"{task.Title}\" görevi {assignment.User?.UserName} kişisinden kaldırıldı."
             + (removedTasks > 0 ? " Başka atanan kalmadığı için görev tamamen silindi." : "");
 
-        return RedirectToAction(nameof(Index), new { projectId = task.ProjectId });
+        return RedirectToTaskList(task.ProjectId, returnUrl);
     }
 
     // POST: /Tasks/DeleteAssignments  →  İşaretlenen atamaların hepsini sil (Tümünü seç + Seçilenleri sil)
     // ids: işaretli satırların atama Id'leri (checkbox'ların name="ids" değerleri)
+    // returnUrl: silmeden sonra dönülecek liste adresi (filtre ve arama kaybolmasın diye)
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteAssignments(int projectId, List<int> ids)
+    public async Task<IActionResult> DeleteAssignments(int projectId, List<int> ids, string? returnUrl)
     {
         var project = await FindProjectAsync(projectId);
         if (project == null)
@@ -464,7 +493,7 @@ public class TasksController : Controller
         if (ids == null || ids.Count == 0)
         {
             TempData["Error"] = "Silinecek atama seçilmedi.";
-            return RedirectToAction(nameof(Index), new { projectId });
+            return RedirectToTaskList(projectId, returnUrl);
         }
 
         // Sadece BU projeye ait atamalar (başka projenin Id'si gönderilirse yok sayılır)
@@ -482,6 +511,17 @@ public class TasksController : Controller
 
         TempData["Success"] = $"{assignments.Count} atama silindi."
             + (removedTasks > 0 ? $" Kimseye atanmış hali kalmayan {removedTasks} görev de tamamen silindi." : "");
+
+        return RedirectToTaskList(projectId, returnUrl);
+    }
+
+    // Silmeden sonra görev listesine dön: returnUrl varsa (filtreli liste, ör. /Tasks?projectId=1&status=Done)
+    // oraya, yoksa filtresiz listeye. returnUrl sadece KENDİ sitemizin adresi olabilir
+    // (dış siteye yönlendirme saldırısına karşı).
+    private IActionResult RedirectToTaskList(int projectId, string? returnUrl)
+    {
+        if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            return LocalRedirect(returnUrl);
 
         return RedirectToAction(nameof(Index), new { projectId });
     }
@@ -621,8 +661,12 @@ public class TasksController : Controller
     }
 
     // Yönetici sayfasının modeli (GET ve hatalı Create POST kullanır)
-    private async Task<TaskManageViewModel> BuildManageModelAsync(Project project, TaskCreateViewModel form)
+    // filter: listenin filtresi; verilmezse (hatalı Create POST'unda) filtresiz liste
+    private async Task<TaskManageViewModel> BuildManageModelAsync(
+        Project project, TaskCreateViewModel form, TaskListFilter? filter = null)
     {
+        filter ??= new TaskListFilter();
+
         var formModel = await BuildFormModelAsync(project, form, isEdit: false);
 
         // Projenin tüm atamaları, listede gereken alanlarla (tek sorgu)
@@ -650,7 +694,36 @@ public class TasksController : Controller
             })
             .ToListAsync();
 
+        // Projedeki tüm atama sayısı (filtreden önce)
+        var totalCount = rows.Count;
+
+        // ---------- Arama ----------
+        // Görev adı, açıklama, kategori, kişinin kullanıcı adı ve ad soyadında aranır.
+        // Arama sekme sayılarından ÖNCE yapılır: sayılar aramanın sonucunu gösterir.
+        var words = SearchHelper.Words(filter.Search);
+        if (words.Length > 0)
+        {
+            rows = rows.Where(x => SearchHelper.Matches(words,
+                    x.Row.Title, x.Row.Description, x.Row.CategoryName, x.UserName, x.FullName))
+                .ToList();
+        }
+
+        // ---------- Durum filtresi ----------
+        // Filtreyi veritabanında değil burada (bellekte) uyguluyoruz: sekmelerdeki sayılar için
+        // zaten tüm satırlar lazım, bir projenin atama sayısı da küçük.
+        var nowUtc = DateTime.UtcNow;
+
+        // Her sekmenin sayısı: "Devam Ediyor (3)" gibi
+        filter.Counts = TaskListFilter.All.ToDictionary(
+            f => f,
+            f => rows.Count(x => TaskListFilter.Matches(x.Row, f, nowUtc)));
+
+        // Seçili sekmeye uymayan satırları çıkar
+        rows = rows.Where(x => TaskListFilter.Matches(x.Row, filter.Status, nowUtc)).ToList();
+        filter.ShownCount = rows.Count;
+
         // Kişiye göre grupla; grup içinde deadline artan, eşitse önce oluşturulan üstte
+        // (filtreden sonra hiç satırı kalmayan kişi listede görünmez)
         var groups = rows
             .GroupBy(r => new { r.UserId, r.UserName, r.FullName })
             .Select(g => new TaskGroup
@@ -682,7 +755,9 @@ public class TasksController : Controller
             ProjectName = project.Name,
             Form = formModel.Form,
             Categories = formModel.Categories,
-            Groups = groups
+            Groups = groups,
+            TotalCount = totalCount,
+            Filter = filter
         };
     }
 }

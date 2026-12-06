@@ -12,13 +12,18 @@
         (Title: "Devam Eden", Status: (int)TaskItemStatus.InProgress, Css: "kanban-progress", Items: Model.InProgress),
         (Title: "Biten",      Status: (int)TaskItemStatus.Done,       Css: "kanban-done",     Items: Model.Done)
     };
-
-    var total = Model.Todo.Count + Model.InProgress.Count + Model.Done.Count;
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
     <h2 class="mb-0">Görevlerim</h2>
-    <span class="text-muted small">@total görev</span>
+    @* Arama varsa "3 / 8 görev": 8 görevden 3'ü aramaya uyuyor *@
+    <span class="text-muted small">
+        @if (Model.Search != null)
+        {
+            <text>@Model.ShownCount / </text>
+        }
+        @Model.TotalCount görev
+    </span>
 </div>
 
 <partial name="_TempDataAlerts" />
@@ -33,9 +38,34 @@
 <div id="kanban-error" class="alert alert-danger d-none" role="alert"></div>
 
 
-@if (total == 0)
+@* Arama kutusu: GET formu → /Tasks/My?projectId=1&q=... (sayfa sunucuda süzülmüş gelir) *@
+@if (Model.TotalCount > 0)
+{
+    <form asp-action="My" method="get" role="search" class="task-search d-flex gap-2 mb-3">
+        <input type="hidden" name="projectId" value="@Model.ProjectId" />
+        <input type="search" name="q" value="@Model.Search" maxlength="@SearchHelper.MaxLength"
+               class="form-control form-control-sm" placeholder="Görev ya da kategori ara…"
+               aria-label="Görevlerimde ara" />
+        <button type="submit" class="btn btn-sm btn-outline-primary">Ara</button>
+        @if (Model.Search != null)
+        {
+            @* Aramayı kaldır: tüm kartlar geri gelir *@
+            <a asp-action="My" asp-route-projectId="@Model.ProjectId" class="btn btn-sm btn-outline-secondary text-nowrap">Temizle</a>
+        }
+    </form>
+}
+
+@if (Model.TotalCount == 0)
 {
     <div class="alert alert-info">Bu projede sana atanmış görev yok.</div>
+}
+else if (Model.ShownCount == 0)
+{
+    @* Görevi var ama aramaya uyan yok *@
+    <div class="alert alert-secondary">
+        “@Model.Search” aramasına uyan görevin yok.
+        <a asp-action="My" asp-route-projectId="@Model.ProjectId" class="alert-link">Tüm görevlerimi göster</a>
+    </div>
 }
 
 @* Üç dikey sütun *@
