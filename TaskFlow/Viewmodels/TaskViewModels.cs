@@ -120,20 +120,24 @@ public enum TaskStatusFilter
     Overdue       // Gecikmiş: tamamlanmamış ve deadline'ı geçmiş (gerçek bir durum değil, hesaplanır)
 }
 
-// Görev listesinin filtresi: seçili durum + sekmelerdeki sayılar
+// Görev listesinin filtresi: seçili durum + arama + sekmelerdeki sayılar
 public class TaskListFilter
 {
     // Seçili sekme
     public TaskStatusFilter Status { get; set; } = TaskStatusFilter.All;
 
-    // Her sekmenin yanındaki sayı (kaç atama o sekmeye uyuyor)
+    // Arama kutusuna yazılan (temizlenmiş) metin; arama yoksa null
+    public string? Search { get; set; }
+
+    // Her sekmenin yanındaki sayı (arama uygulanmış, durum filtresi uygulanmamış:
+    // "rapor" aranırken "Devam Ediyor (2)" → rapor geçen 2 atama devam ediyor demek)
     public Dictionary<TaskStatusFilter, int> Counts { get; set; } = new();
 
     // Filtreden sonra listede kalan atama sayısı
     public int ShownCount { get; set; }
 
-    // Bir filtre seçili mi? ("Filtreyi temizle" linki buna göre çıkar)
-    public bool IsActive => Status != TaskStatusFilter.All;
+    // Bir filtre seçili mi? ("Filtreleri temizle" linki buna göre çıkar)
+    public bool IsActive => Status != TaskStatusFilter.All || Search != null;
 
     // Sekmelerin sırası
     public static readonly TaskStatusFilter[] All =

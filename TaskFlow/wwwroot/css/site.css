@@ -233,3 +233,14 @@ body {
 .task-filter-tabs .nav-link.active .badge {
     box-shadow: 0 0 0 1px #fff;
 }
+
+/* Arama kutusu: geniş ekranda sağda sabit genişlik, telefonda tam satır */
+.task-search {
+    width: 100%;
+}
+
+@media (min-width: 768px) {
+    .task-search {
+        width: 22rem;
+    }
+}

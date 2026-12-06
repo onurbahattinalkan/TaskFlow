@@ -25,10 +25,11 @@ public class TasksController : Controller
 
     // GET: /Tasks?projectId=1                     →  Yönetici görev sayfası (form + gruplu liste)
     // GET: /Tasks?projectId=1&status=InProgress   →  Sadece "Devam Ediyor" durumundaki atamalar
+    // GET: /Tasks?projectId=1&q=rapor             →  Başlık, açıklama, kategori ya da kişide "rapor" geçenler
     // status'ü enum yerine string alıyoruz: adrese elle "status=abc" yazılırsa model binding
     // ModelState'e hata ekler ve sayfadaki "Yeni Görev" formu hatalıymış gibi açılırdı.
     // Kendimiz çevirince tanınmayan değer sessizce "Tümü" olur.
-    public async Task<IActionResult> Index(int projectId, string? status)
+    public async Task<IActionResult> Index(int projectId, string? status, string? q)
     {
         var project = await FindProjectAsync(projectId);
         if (project == null)
@@ -43,7 +44,11 @@ public class TasksController : Controller
             return RedirectToAction("My", new { projectId });
 
         // Adres çubuğundaki filtre
-        var filter = new TaskListFilter { Status = TaskListFilter.Parse(status) };
+        var filter = new TaskListFilter
+        {
+            Status = TaskListFilter.Parse(status),
+            Search = SearchHelper.Clean(q)
+        };
 
         var model = await BuildManageModelAsync(project, new TaskCreateViewModel { ProjectId = project.Id }, filter);
         return View(model);
@@ -596,6 +601,17 @@ public class TasksController : Controller
 
         // Projedeki tüm atama sayısı (filtreden önce)
         var totalCount = rows.Count;
+
+        // ---------- Arama ----------
+        // Görev adı, açıklama, kategori, kişinin kullanıcı adı ve ad soyadında aranır.
+        // Arama sekme sayılarından ÖNCE yapılır: sayılar aramanın sonucunu gösterir.
+        var words = SearchHelper.Words(filter.Search);
+        if (words.Length > 0)
+        {
+            rows = rows.Where(x => SearchHelper.Matches(words,
+                    x.Row.Title, x.Row.Description, x.Row.CategoryName, x.UserName, x.FullName))
+                .ToList();
+        }
 
         // ---------- Durum filtresi ----------
         // Filtreyi veritabanında değil burada (bellekte) uyguluyoruz: sekmelerdeki sayılar için
