@@ -70,6 +70,28 @@
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
+    @* SignalR: sadece giriş yapmış kullanıcılar bağlanır (rol değişince anında yönlendirme için).
+       Adresteki @@ işareti Razor için: tek @ yazılırsa Razor onu C# kodu sanar. *@
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <script src="https://cdn.jsdelivr.net/npm/@@microsoft/signalr@10.0.11/dist/browser/signalr.min.js"></script>
+        <script>
+            // Sunucudaki NotificationHub'a bağlan; bağlantı koparsa otomatik tekrar dene
+            const roleConnection = new signalR.HubConnectionBuilder()
+                .withUrl('/hubs/notifications')
+                .withAutomaticReconnect()
+                .build();
+
+            // Sunucu "RoleChanged" gönderince: yeni rolün ana sayfasına git.
+            // Orada 🔔 kutusu rol değişikliği mesajını gösterecek.
+            roleConnection.on('RoleChanged', homeUrl => {
+                window.location.href = homeUrl;
+            });
+
+            // Bağlantı kurulamazsa (ör. internet yok) site yine çalışır; sadece anlık yönlendirme olmaz
+            roleConnection.start().catch(err => console.warn('Bildirim bağlantısı kurulamadı:', err));
+        </script>
+    }
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 </html>
