@@ -204,4 +204,13 @@ public class KanbanViewModel
     public List<TaskListRow> Todo { get; set; } = new();        // Atanan
     public List<TaskListRow> InProgress { get; set; } = new();  // Devam Eden
     public List<TaskListRow> Done { get; set; } = new();        // Biten
+
+    // Arama kutusuna yazılan (temizlenmiş) metin; arama yoksa null
+    public string? Search { get; set; }
+
+    // Kişinin bu projedeki TÜM görev sayısı (aramadan bağımsız)
+    public int TotalCount { get; set; }
+
+    // Aramadan sonra panoda görünen kart sayısı
+    public int ShownCount => Todo.Count + InProgress.Count + Done.Count;
 }

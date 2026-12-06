@@ -54,8 +54,10 @@ public class TasksController : Controller
         return View(model);
     }
 
-    // GET: /Tasks/My?projectId=1  →  Giriş yapan kişinin Kanban panosu
-    public async Task<IActionResult> My(int projectId)
+    // GET: /Tasks/My?projectId=1          →  Giriş yapan kişinin Kanban panosu
+    // GET: /Tasks/My?projectId=1&q=rapor  →  Sadece adı, açıklaması ya da kategorisinde "rapor" geçen kartlar
+    // (Durum filtresi burada yok: sütunlar zaten duruma göre.)
+    public async Task<IActionResult> My(int projectId, string? q)
     {
         var project = await FindProjectAsync(projectId);
         if (project == null)
@@ -87,6 +89,17 @@ public class TasksController : Controller
             })
             .ToListAsync();
 
+        // Kişinin bu projedeki tüm görev sayısı (aramadan önce)
+        var totalCount = rows.Count;
+
+        // Arama (görev listesindekiyle aynı kurallar: Türkçe karakter ve büyük/küçük harf duyarsız)
+        var search = SearchHelper.Clean(q);
+        var words = SearchHelper.Words(search);
+        if (words.Length > 0)
+        {
+            rows = rows.Where(r => SearchHelper.Matches(words, r.Title, r.Description, r.CategoryName)).ToList();
+        }
+
         // Varsayılan sıralama: deadline artan, eşitse önce oluşturulan üstte
         rows = rows.OrderBy(r => r.DueDate).ThenBy(r => r.CreatedAt).ToList();
 
@@ -105,6 +118,8 @@ public class TasksController : Controller
         {
             ProjectId = project.Id,
             ProjectName = project.Name,
+            Search = search,
+            TotalCount = totalCount,
             Todo = rows.Where(r => r.Status == TaskItemStatus.Todo).ToList(),
             InProgress = rows.Where(r => r.Status == TaskItemStatus.InProgress).ToList(),
             Done = rows.Where(r => r.Status == TaskItemStatus.Done).ToList()
