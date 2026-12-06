@@ -363,9 +363,10 @@ public class TasksController : Controller
 
     
     // POST: /Tasks/DeleteAssignment/12  →  Görevi SADECE bu kişiden kaldır
+    // returnUrl: silmeden sonra dönülecek liste adresi (filtre ve arama kaybolmasın diye)
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteAssignment(int id)
+    public async Task<IActionResult> DeleteAssignment(int id, string? returnUrl)
     {
         // Atamayı görevi, projesi ve kişisiyle birlikte bul (mesaj ve yetki için)
         var assignment = await _context.TaskAssignments
@@ -390,14 +391,15 @@ public class TasksController : Controller
         TempData["Success"] = $"\"{task.Title}\" görevi {assignment.User?.UserName} kişisinden kaldırıldı."
             + (removedTasks > 0 ? " Başka atanan kalmadığı için görev tamamen silindi." : "");
 
-        return RedirectToAction(nameof(Index), new { projectId = task.ProjectId });
+        return RedirectToTaskList(task.ProjectId, returnUrl);
     }
 
     // POST: /Tasks/DeleteAssignments  →  İşaretlenen atamaların hepsini sil (Tümünü seç + Seçilenleri sil)
     // ids: işaretli satırların atama Id'leri (checkbox'ların name="ids" değerleri)
+    // returnUrl: silmeden sonra dönülecek liste adresi (filtre ve arama kaybolmasın diye)
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteAssignments(int projectId, List<int> ids)
+    public async Task<IActionResult> DeleteAssignments(int projectId, List<int> ids, string? returnUrl)
     {
         var project = await FindProjectAsync(projectId);
         if (project == null)
@@ -409,7 +411,7 @@ public class TasksController : Controller
         if (ids == null || ids.Count == 0)
         {
             TempData["Error"] = "Silinecek atama seçilmedi.";
-            return RedirectToAction(nameof(Index), new { projectId });
+            return RedirectToTaskList(projectId, returnUrl);
         }
 
         // Sadece BU projeye ait atamalar (başka projenin Id'si gönderilirse yok sayılır)
@@ -427,6 +429,17 @@ public class TasksController : Controller
 
         TempData["Success"] = $"{assignments.Count} atama silindi."
             + (removedTasks > 0 ? $" Kimseye atanmış hali kalmayan {removedTasks} görev de tamamen silindi." : "");
+
+        return RedirectToTaskList(projectId, returnUrl);
+    }
+
+    // Silmeden sonra görev listesine dön: returnUrl varsa (filtreli liste, ör. /Tasks?projectId=1&status=Done)
+    // oraya, yoksa filtresiz listeye. returnUrl sadece KENDİ sitemizin adresi olabilir
+    // (dış siteye yönlendirme saldırısına karşı).
+    private IActionResult RedirectToTaskList(int projectId, string? returnUrl)
+    {
+        if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            return LocalRedirect(returnUrl);
 
         return RedirectToAction(nameof(Index), new { projectId });
     }
