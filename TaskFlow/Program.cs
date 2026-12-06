@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;   // AddIdentity, IdentityRole için
 using TaskFlow.Models;                 // ApplicationUser için
 using TaskFlow.Services;
 using System.Text.Json.Serialization;   // JsonStringEnumConverter için
+using TaskFlow.Hubs;                    // NotificationHub için
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -93,6 +94,9 @@ builder.Services.AddControllersWithViews()
     // JSON'da enum'lar sayı yerine metin olsun: Status = "Todo" (0 değil)
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
+// SignalR: sunucunun tarayıcıya anlık mesaj gönderebilmesi için (rol değişince yönlendirme)
+builder.Services.AddSignalR();
+
 // Swagger: API uç noktalarını tarayıp belge (OpenAPI) üretir
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(o =>
@@ -152,5 +156,7 @@ app.MapControllerRoute(
     pattern: "{controller=Home}/{action=Index}/{id?}")
     .WithStaticAssets();
 
+// SignalR hub'ının adresi: tarayıcıdaki bağlantı kodu buraya bağlanır
+app.MapHub<NotificationHub>("/hubs/notifications");
 
 app.Run();

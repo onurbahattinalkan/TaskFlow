@@ -6,6 +6,8 @@ using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data;        // YENİ: AppDbContext için
 using TaskFlow.Models;
 using TaskFlow.ViewModels;
+using Microsoft.AspNetCore.SignalR;   // IHubContext için
+using TaskFlow.Hubs;                  // NotificationHub için
 
 
 namespace TaskFlow.Controllers;
@@ -20,13 +22,18 @@ public class AdminController : Controller
     private readonly UserManager<ApplicationUser> _userManager;
 
     // YENİ: ekip/proje/görev sayılarını almak için veritabanı bağlamı
-    private readonly AppDbContext _context;
+        private readonly AppDbContext _context;
+
+    // SignalR hub'ına controller'dan mesaj göndermek için (rolü değişen kişiyi anında yönlendirme)
+    private readonly IHubContext<NotificationHub> _hub;
 
     // ASP.NET, Program.cs'te kayıtlı servisleri buraya otomatik verir
-    public AdminController(UserManager<ApplicationUser> userManager, AppDbContext context)
+    public AdminController(UserManager<ApplicationUser> userManager, AppDbContext context,
+                           IHubContext<NotificationHub> hub)
     {
         _userManager = userManager;
         _context = context;
+        _hub = hub;
     }
 
     // ------------------------------------------------------------------
@@ -216,6 +223,22 @@ public class AdminController : Controller
 
         // Her şey yolunda: rol + bildirim birlikte kalıcı olsun
         await transaction.CommitAsync();
+
+            // Kullanıcının sayfası açıksa: SignalR ile anında haber ver, tarayıcısı yeni rolünün ana sayfasına gitsin.
+        // Orada 🔔 kutusu (RoleNotice) "Rolün ... değiştirildi" mesajını gösterecek.
+        // Açık sayfası yoksa mesaj kimseye gitmez; kutu bir sonraki girişini bekler.
+        var homeUrl = role == AppRoles.Admin
+            ? Url.Action("Index", "Admin")   // "/Admin"
+            : Url.Action("Index", "Home");   // "/"
+        try
+        {
+            await _hub.Clients.User(user.Id).SendAsync("RoleChanged", homeUrl);
+        }
+        catch
+        {
+            // Rol zaten kaydedildi; anlık mesaj gitmezse de bildirim kutusu bir sonraki sayfada çıkar.
+            // Bu yüzden burada hata göstermiyoruz.
+        }
 
         TempData["Success"] = $"{user.UserName}: {oldText} → {role}";
 
