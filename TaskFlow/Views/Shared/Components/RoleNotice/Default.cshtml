@@ -1,0 +1,9 @@
+@* Rolü değişen kullanıcıya bir kez gösterilen bildirim kutusu.
+   Mesajı RoleNoticeViewComponent verir. Çarpı butonu Bootstrap'in alert-dismissible özelliği. *@
+@model string
+
+<div class="alert alert-info alert-dismissible fade show d-flex align-items-center gap-2" role="alert">
+    <span class="fs-5">🔔</span>
+    <div>@Model</div>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Kapat"></button>
+</div>

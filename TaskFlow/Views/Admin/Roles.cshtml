@@ -1,0 +1,142 @@
+@* Rol yönetimi sayfası. Veriyi AdminController.Roles hazırlar. *@
+@model RoleManagementViewModel
+
+@{
+    ViewData["Title"] = "Rol Yönetimi";
+}
+
+@* Rol değiştirildikten sonra gelecek başarı/hata mesajları (3. adımda) *@
+<partial name="_TempDataAlerts" />
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h2 class="h4 mb-0">🔑 Rol Yönetimi</h2>
+    <a class="btn btn-outline-secondary btn-sm" asp-controller="Admin" asp-action="Index">← Yönetici Paneli</a>
+</div>
+
+@* Kısa açıklama: Admin ne yapar, User ne yapar, hangi kurallar var *@
+<p class="text-muted small mb-3">
+    <strong>Admin</strong>: tüm kullanıcıları, ekipleri ve projeleri yönetir.
+    <strong>User</strong>: yalnızca üyesi olduğu ekiplerde çalışır.
+    Kendi rolünü değiştiremezsin; sistemde her zaman en az bir Admin kalmalıdır.
+</p>
+
+<div class="card shadow-sm">
+    <div class="card-header fw-semibold">Kullanıcılar (@Model.Users.Count)</div>
+
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Kullanıcı Adı</th>
+                    <th>Ad Soyad</th>
+                    <th>E-posta</th>
+                    <th>Mevcut Rol</th>
+                    <th style="min-width: 220px;">Rolü Değiştir</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var user in Model.Users)
+                {
+                    @* Kendi satırın sarı arka planla vurgulanır *@
+                    <tr class="@(user.IsMe ? "table-warning" : "")">
+                        <td>
+                            <strong>@user.UserName</strong>
+                            @if (user.IsMe)
+                            {
+                                <span class="badge bg-info text-dark ms-1">Sen</span>
+                            }
+                        </td>
+                        <td>@user.FullName</td>
+                        <td class="small">@user.Email</td>
+                        <td>
+                            @* Admin kırmızı, User gri, rolsüz sarı rozet (Index'teki renklerle aynı) *@
+                            @if (user.CurrentRole == AppRoles.Admin)
+                            {
+                                <span class="badge bg-danger">Admin</span>
+                            }
+                            else if (user.CurrentRole == AppRoles.User)
+                            {
+                                <span class="badge bg-secondary">User</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-warning text-dark">Rol yok</span>
+                            }
+                        </td>
+                        <td>
+                            @if (user.IsMe)
+                            {
+                                @* Kendi satırında form yok; sadece açıklama *@
+                                <span class="text-muted small">Kendi rolünü değiştiremezsin</span>
+                            }
+                            else
+                            {
+                                @* method="post" olan formda tag helper anti-forgery token'ı kendisi ekler.
+                                   ChangeRole metodu 3. adımda yazılacak. *@
+                                @* role-form: JavaScript bu formları bulup onay sorusunu bağlar.
+                                   data-username / data-current-role: soruda ve iptalde kullanılır *@
+                                <form method="post" asp-controller="Admin" asp-action="ChangeRole"
+                                      class="role-form d-flex gap-2 align-items-center"
+                                      data-username="@user.UserName"
+                                      data-current-role="@user.CurrentRole">
+                                    @* Hangi kullanıcının rolü değişiyor *@
+                                    <input type="hidden" name="userId" value="@user.Id" />
+
+                                    <select name="role" class="form-select form-select-sm" style="max-width: 120px;">
+                                        @* Rolü yoksa: tarayıcı kendiliğinden "Admin"i seçmesin diye boş seçenek *@
+                                        @if (string.IsNullOrEmpty(user.CurrentRole))
+                                        {
+                                            <option value="" disabled selected>Seç…</option>
+                                        }
+
+                                        @foreach (var role in AppRoles.All)
+                                        {
+                                            @* selected="true/false": Razor false ise özelliği hiç yazmaz *@
+                                            <option value="@role" selected="@(role == user.CurrentRole)">@role</option>
+                                        }
+                                    </select>
+
+                                    <button type="submit" class="btn btn-sm btn-primary">Kaydet</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@* _Layout'taki RenderSectionAsync("Scripts") bu kodu sayfanın en altına koyar *@
+@section Scripts {
+    <script>
+        // Razor rol adını sunucudan yazar → JavaScript'te de elle "Admin" yazmamış oluruz
+        const ADMIN_ROLE = '@AppRoles.Admin';
+
+        // Sayfadaki tüm rol formlarına "gönderilmeden önce" kontrolü bağla
+        document.querySelectorAll('form.role-form').forEach(form => {
+            form.addEventListener('submit', e => {
+                const select = form.querySelector('select[name="role"]');
+                const newRole = select.value;
+                const currentRole = form.dataset.currentRole;
+
+                // Admin seçilmediyse ya da kişi zaten Admin ise soru sorma, form normal gitsin
+                if (newRole !== ADMIN_ROLE || currentRole === ADMIN_ROLE) {
+                    return;
+                }
+
+                const ok = confirm(
+                    `${form.dataset.username} kullanıcısını Admin yapmak istediğine emin misin?\n\n` +
+                    'Tüm kullanıcıları, ekipleri ve projeleri yönetebilecek.'
+                );
+
+                if (!ok) {
+                    // İptal: formu gönderme
+                    e.preventDefault();
+                    // Açılır listeyi gerçek role geri çek (rolsüzse "Seç…" seçeneğine döner)
+                    select.value = currentRole;
+                }
+            });
+        });
+    </script>
+}

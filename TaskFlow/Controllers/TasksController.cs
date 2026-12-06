@@ -154,6 +154,7 @@ public class TasksController : Controller
             .OrderBy(a => a.DueDate)
             .Select(a => new TaskDetailsAssignmentRow
             {
+                AssignmentId = a.Id,
                 UserName = a.User!.UserName ?? "",
                 FullName = a.User.FullName,
                 DueDate = a.DueDate,
@@ -212,6 +213,72 @@ public class TasksController : Controller
         return View(model);
     }
 
+
+    // POST: /Tasks/ChangeStatus  →  Kişi KENDİ atamasının durumunu değiştirir
+    // (Yapılacak / Devam Ediyor / Tamamlandı). İki şekilde çağrılır:
+    //   1) Normal form (görev sayfası, Kanban kartı) → mesaj + sayfaya geri dönüş
+    //   2) JavaScript fetch (sürükle-bırak) → JSON cevap, sayfa yenilenmez
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ChangeStatus(int assignmentId, TaskItemStatus status, string? returnUrl)
+    {
+        // İstek JavaScript'ten mi geldi? (sürükle-bırak adımında fetch'e bu başlığı biz ekleyeceğiz)
+        var isAjax = Request.Headers["X-Requested-With"] == "XMLHttpRequest";
+
+        // Durum 0, 1 ya da 2 olmalı. "abc" ya da "7" gelirse reddet.
+        // (Formdaki değerler tarayıcıda değiştirilebilir; sunucu her zaman kontrol eder.)
+        if (!ModelState.IsValid || !Enum.IsDefined(status))
+            return BadRequest();
+
+        // Atamayı görevi ve projesiyle birlikte bul (yetki kontrolü ve mesaj için)
+        var assignment = await _context.TaskAssignments
+            .Include(a => a.TaskItem).ThenInclude(t => t!.Project)
+            .FirstOrDefaultAsync(a => a.Id == assignmentId);
+
+        if (assignment == null)
+            return NotFound();
+
+        var task = assignment.TaskItem!;
+        var userId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        // Kural 1: sadece KENDİ atamasını değiştirebilir
+        // Kural 2: ekipten çıkarıldıysa artık değiştiremez
+        if (assignment.UserId != userId || !await _teamAuth.IsMemberAsync(User, task.Project!.TeamId))
+        {
+            // JavaScript'e düz 403; normal formda "Erişim reddedildi" sayfası
+            if (isAjax)
+                return StatusCode(403);
+            return Forbid();
+        }
+
+        var oldStatus = assignment.Status;
+
+        // Sadece gerçekten değiştiyse kaydet (aynı duruma tekrar basılırsa veritabanına gitme)
+        if (oldStatus != status)
+        {
+            assignment.Status = status;
+            await _context.SaveChangesAsync();
+        }
+
+        // JavaScript'e kısa JSON cevap
+        if (isAjax)
+            return Json(new { ok = true, status = (int)status, text = StatusHelper.Text(status) });
+
+        // Normal form: sayfada görünecek yeşil mesaj
+        TempData["Success"] = oldStatus == status
+            ? $"\"{task.Title}\" zaten \"{StatusHelper.Text(status)}\" durumunda."
+            : $"\"{task.Title}\" görevinin durumu \"{StatusHelper.Text(oldStatus)}\" → \"{StatusHelper.Text(status)}\" olarak değiştirildi.";
+
+        // returnUrl sadece KENDİ sitemizin adresi olabilir (dış siteye yönlendirme saldırısına karşı)
+        if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            return LocalRedirect(returnUrl);
+
+        // Varsayılan: görev sayfasının "Atananlar" bölümüne dön
+        // 4 parametreli sürüm: action, controller, route değerleri, # kısmı (fragment)
+        return RedirectToAction(nameof(Details), "Tasks", new { id = task.Id }, "atananlar");
+    }
+
+    
     // POST: /Tasks/Create  →  Görevi oluştur ve seçilen kişilere ata
     [HttpPost]
     [ValidateAntiForgeryToken]

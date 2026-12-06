@@ -6,6 +6,8 @@ namespace TaskFlow.ViewModels;
 // Görev sayfasındaki "Atananlar" tablosunun bir satırı
 public class TaskDetailsAssignmentRow
 {
+    // Atamanın Id'si (durum değiştirme formu bunu sunucuya gönderir)
+    public int AssignmentId { get; set; }
     public string UserName { get; set; } = string.Empty;
     public string FullName { get; set; } = string.Empty;
     public DateTime DueDate { get; set; }      // UTC

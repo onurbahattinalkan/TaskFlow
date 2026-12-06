@@ -28,6 +28,16 @@
 
 <partial name="_TempDataAlerts" />
 
+
+@* Sürükle-bırak için: kaydetme adresi + anti-forgery token (kanban.js buradan okur) *@
+<div id="kanban-config" class="d-none" data-change-url="@Url.Action("ChangeStatus", "Tasks")">
+    @Html.AntiForgeryToken()
+</div>
+
+@* Sürükle-bırak hatası olursa kanban.js burada gösterir *@
+<div id="kanban-error" class="alert alert-danger d-none" role="alert"></div>
+
+
 @* Arama kutusu: GET formu → /Tasks/My?projectId=1&q=... (sayfa sunucuda süzülmüş gelir) *@
 @if (Model.TotalCount > 0)
 {
@@ -86,3 +96,9 @@ else if (Model.ShownCount == 0)
         </div>
     }
 </div>
+
+
+@section Scripts {
+    @* Sürükle-bırak *@
+    <script src="~/js/kanban.js" asp-append-version="true"></script>
+}
