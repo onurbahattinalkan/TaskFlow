@@ -23,8 +23,12 @@ public class TasksController : Controller
         _teamAuth = teamAuth;
     }
 
-    // GET: /Tasks?projectId=1  →  Yönetici görev sayfası (form + gruplu liste)
-    public async Task<IActionResult> Index(int projectId)
+    // GET: /Tasks?projectId=1                     →  Yönetici görev sayfası (form + gruplu liste)
+    // GET: /Tasks?projectId=1&status=InProgress   →  Sadece "Devam Ediyor" durumundaki atamalar
+    // status'ü enum yerine string alıyoruz: adrese elle "status=abc" yazılırsa model binding
+    // ModelState'e hata ekler ve sayfadaki "Yeni Görev" formu hatalıymış gibi açılırdı.
+    // Kendimiz çevirince tanınmayan değer sessizce "Tümü" olur.
+    public async Task<IActionResult> Index(int projectId, string? status)
     {
         var project = await FindProjectAsync(projectId);
         if (project == null)
@@ -38,7 +42,10 @@ public class TasksController : Controller
         if (!await _teamAuth.IsLeaderAsync(User, project.TeamId))
             return RedirectToAction("My", new { projectId });
 
-        var model = await BuildManageModelAsync(project, new TaskCreateViewModel { ProjectId = project.Id });
+        // Adres çubuğundaki filtre
+        var filter = new TaskListFilter { Status = TaskListFilter.Parse(status) };
+
+        var model = await BuildManageModelAsync(project, new TaskCreateViewModel { ProjectId = project.Id }, filter);
         return View(model);
     }
 
@@ -554,8 +561,12 @@ public class TasksController : Controller
     }
 
     // Yönetici sayfasının modeli (GET ve hatalı Create POST kullanır)
-    private async Task<TaskManageViewModel> BuildManageModelAsync(Project project, TaskCreateViewModel form)
+    // filter: listenin filtresi; verilmezse (hatalı Create POST'unda) filtresiz liste
+    private async Task<TaskManageViewModel> BuildManageModelAsync(
+        Project project, TaskCreateViewModel form, TaskListFilter? filter = null)
     {
+        filter ??= new TaskListFilter();
+
         var formModel = await BuildFormModelAsync(project, form, isEdit: false);
 
         // Projenin tüm atamaları, listede gereken alanlarla (tek sorgu)
@@ -583,7 +594,25 @@ public class TasksController : Controller
             })
             .ToListAsync();
 
+        // Projedeki tüm atama sayısı (filtreden önce)
+        var totalCount = rows.Count;
+
+        // ---------- Durum filtresi ----------
+        // Filtreyi veritabanında değil burada (bellekte) uyguluyoruz: sekmelerdeki sayılar için
+        // zaten tüm satırlar lazım, bir projenin atama sayısı da küçük.
+        var nowUtc = DateTime.UtcNow;
+
+        // Her sekmenin sayısı: "Devam Ediyor (3)" gibi
+        filter.Counts = TaskListFilter.All.ToDictionary(
+            f => f,
+            f => rows.Count(x => TaskListFilter.Matches(x.Row, f, nowUtc)));
+
+        // Seçili sekmeye uymayan satırları çıkar
+        rows = rows.Where(x => TaskListFilter.Matches(x.Row, filter.Status, nowUtc)).ToList();
+        filter.ShownCount = rows.Count;
+
         // Kişiye göre grupla; grup içinde deadline artan, eşitse önce oluşturulan üstte
+        // (filtreden sonra hiç satırı kalmayan kişi listede görünmez)
         var groups = rows
             .GroupBy(r => new { r.UserId, r.UserName, r.FullName })
             .Select(g => new TaskGroup
@@ -615,7 +644,9 @@ public class TasksController : Controller
             ProjectName = project.Name,
             Form = formModel.Form,
             Categories = formModel.Categories,
-            Groups = groups
+            Groups = groups,
+            TotalCount = totalCount,
+            Filter = filter
         };
     }
 }

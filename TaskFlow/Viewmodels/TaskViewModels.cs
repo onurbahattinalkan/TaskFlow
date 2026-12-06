@@ -99,8 +99,88 @@ public class TaskManageViewModel
     // Formdaki kategori açılır listesi
     public List<Category> Categories { get; set; } = new();
 
-    // Alttaki kişiye göre gruplu liste
+    // Alttaki kişiye göre gruplu liste (filtre uygulanmış hali)
     public List<TaskGroup> Groups { get; set; } = new();
+
+    // Projedeki TÜM atamaların sayısı (filtreden bağımsız).
+    // 0 ise "henüz görev yok", 0'dan büyük ama Groups boşsa "filtreye uyan görev yok" yazılır.
+    public int TotalCount { get; set; }
+
+    // Listenin üstündeki filtre çubuğunun bilgileri
+    public TaskListFilter Filter { get; set; } = new();
+}
+
+// Görev listesindeki durum filtresi (adres çubuğunda ?status=InProgress gibi görünür)
+public enum TaskStatusFilter
+{
+    All,          // Tümü
+    Todo,         // Yapılacak
+    InProgress,   // Devam Ediyor
+    Done,         // Tamamlandı
+    Overdue       // Gecikmiş: tamamlanmamış ve deadline'ı geçmiş (gerçek bir durum değil, hesaplanır)
+}
+
+// Görev listesinin filtresi: seçili durum + sekmelerdeki sayılar
+public class TaskListFilter
+{
+    // Seçili sekme
+    public TaskStatusFilter Status { get; set; } = TaskStatusFilter.All;
+
+    // Her sekmenin yanındaki sayı (kaç atama o sekmeye uyuyor)
+    public Dictionary<TaskStatusFilter, int> Counts { get; set; } = new();
+
+    // Filtreden sonra listede kalan atama sayısı
+    public int ShownCount { get; set; }
+
+    // Bir filtre seçili mi? ("Filtreyi temizle" linki buna göre çıkar)
+    public bool IsActive => Status != TaskStatusFilter.All;
+
+    // Sekmelerin sırası
+    public static readonly TaskStatusFilter[] All =
+    {
+        TaskStatusFilter.All,
+        TaskStatusFilter.Todo,
+        TaskStatusFilter.InProgress,
+        TaskStatusFilter.Done,
+        TaskStatusFilter.Overdue
+    };
+
+    // Adres çubuğundan gelen yazıyı filtreye çevirir. Tanınmayan değer → Tümü.
+    // ("inprogress", "InProgress" ve "1" kabul edilir; "7" ya da "abc" Tümü olur, hata sayfası çıkmaz.)
+    public static TaskStatusFilter Parse(string? value) =>
+        Enum.TryParse<TaskStatusFilter>(value, ignoreCase: true, out var s) && Enum.IsDefined(s)
+            ? s
+            : TaskStatusFilter.All;
+
+    // Bir atama satırı bu sekmeye uyuyor mu?
+    public static bool Matches(TaskListRow row, TaskStatusFilter filter, DateTime nowUtc) => filter switch
+    {
+        TaskStatusFilter.Todo => row.Status == TaskItemStatus.Todo,
+        TaskStatusFilter.InProgress => row.Status == TaskItemStatus.InProgress,
+        TaskStatusFilter.Done => row.Status == TaskItemStatus.Done,
+        TaskStatusFilter.Overdue => row.Status != TaskItemStatus.Done && row.DueDate < nowUtc,
+        _ => true   // Tümü
+    };
+
+    // Sekmenin yazısı
+    public static string Text(TaskStatusFilter filter) => filter switch
+    {
+        TaskStatusFilter.Todo => "Yapılacak",
+        TaskStatusFilter.InProgress => "Devam Ediyor",
+        TaskStatusFilter.Done => "Tamamlandı",
+        TaskStatusFilter.Overdue => "Gecikmiş",
+        _ => "Tümü"
+    };
+
+    // Sekmedeki sayı rozetinin rengi: listedeki durum rozetleriyle aynı (gri / mavi / yeşil)
+    public static string BadgeCss(TaskStatusFilter filter) => filter switch
+    {
+        TaskStatusFilter.Todo => "text-bg-secondary",
+        TaskStatusFilter.InProgress => "text-bg-primary",
+        TaskStatusFilter.Done => "text-bg-success",
+        TaskStatusFilter.Overdue => "text-bg-danger",
+        _ => "text-bg-light border"
+    };
 }
 // Ortak form partial'ının (_TaskFormFields) modeli
 public class TaskFormModel

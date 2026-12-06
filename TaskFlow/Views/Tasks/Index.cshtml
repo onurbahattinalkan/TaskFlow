@@ -5,8 +5,9 @@
     ViewData["Title"] = "Görevler · " + Model.ProjectName;
     Layout = "_ProjectLayout";
 
-    // Form açık mı gelsin? Hata varsa ya da hiç görev yoksa açık.
-    var showForm = !ViewData.ModelState.IsValid || !Model.Groups.Any();
+    // Form açık mı gelsin? Hata varsa ya da projede hiç görev yoksa açık.
+    // (Groups'a bakmıyoruz: filtreye uyan görev yoksa Groups boş olur ama projede görev vardır.)
+    var showForm = !ViewData.ModelState.IsValid || Model.TotalCount == 0;
 
     // Durum rozetinin yazısı ve rengi
     (string Text, string Css) StatusBadge(TaskItemStatus s) => s switch
@@ -44,10 +45,54 @@
     </div>
 </div>
 
+@* ================= FİLTRE ÇUBUĞU ================= *@
+@if (Model.TotalCount > 0)
+{
+    <div class="card shadow-sm mb-3">
+        <div class="card-body py-2">
+            @* Durum sekmeleri: her biri bir link (?status=...). Sayfa sunucuda filtrelenmiş gelir,
+               adres paylaşılabilir ve geri tuşuyla önceki filtreye dönülebilir. *@
+            <ul class="nav nav-pills task-filter-tabs flex-wrap gap-1" aria-label="Duruma göre filtrele">
+                @foreach (var f in TaskListFilter.All)
+                {
+                    var active = Model.Filter.Status == f;
+                    <li class="nav-item">
+                        @* Tümü seçilince status adreste hiç görünmesin (null → eklenmez) *@
+                        <a class="nav-link @(active ? "active" : "")"
+                           asp-action="Index"
+                           asp-route-projectId="@Model.ProjectId"
+                           asp-route-status="@(f == TaskStatusFilter.All ? null : f.ToString())">
+                            @TaskListFilter.Text(f)
+                            <span class="badge rounded-pill ms-1 @TaskListFilter.BadgeCss(f)">@Model.Filter.Counts.GetValueOrDefault(f)</span>
+                        </a>
+                    </li>
+                }
+            </ul>
+
+            @* Filtre seçiliyse: kaç atama gösterildiği + filtreyi kaldırma linki *@
+            @if (Model.Filter.IsActive)
+            {
+                <div class="small text-muted mt-2">
+                    @Model.TotalCount atamadan <strong>@Model.Filter.ShownCount</strong> tanesi gösteriliyor ·
+                    <a asp-action="Index" asp-route-projectId="@Model.ProjectId">Filtreyi temizle</a>
+                </div>
+            }
+        </div>
+    </div>
+}
+
 @* ================= KİŞİYE GÖRE GRUPLU LİSTE ================= *@
-@if (!Model.Groups.Any())
+@if (Model.TotalCount == 0)
 {
     <div class="alert alert-info">Bu projede henüz görev yok. Yukarıdaki formdan ilk görevi oluştur.</div>
+}
+else if (!Model.Groups.Any())
+{
+    @* Projede görev var ama seçili filtreye uyan yok *@
+    <div class="alert alert-secondary">
+        Bu filtreye uyan görev yok.
+        <a asp-action="Index" asp-route-projectId="@Model.ProjectId" class="alert-link">Tüm görevleri göster</a>
+    </div>
 }
 else
 {
