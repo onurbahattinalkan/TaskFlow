@@ -73,8 +73,12 @@
                             {
                                 @* method="post" olan formda tag helper anti-forgery token'ı kendisi ekler.
                                    ChangeRole metodu 3. adımda yazılacak. *@
+                                @* role-form: JavaScript bu formları bulup onay sorusunu bağlar.
+                                   data-username / data-current-role: soruda ve iptalde kullanılır *@
                                 <form method="post" asp-controller="Admin" asp-action="ChangeRole"
-                                      class="d-flex gap-2 align-items-center">
+                                      class="role-form d-flex gap-2 align-items-center"
+                                      data-username="@user.UserName"
+                                      data-current-role="@user.CurrentRole">
                                     @* Hangi kullanıcının rolü değişiyor *@
                                     <input type="hidden" name="userId" value="@user.Id" />
 
@@ -102,3 +106,37 @@
         </table>
     </div>
 </div>
+
+@* _Layout'taki RenderSectionAsync("Scripts") bu kodu sayfanın en altına koyar *@
+@section Scripts {
+    <script>
+        // Razor rol adını sunucudan yazar → JavaScript'te de elle "Admin" yazmamış oluruz
+        const ADMIN_ROLE = '@AppRoles.Admin';
+
+        // Sayfadaki tüm rol formlarına "gönderilmeden önce" kontrolü bağla
+        document.querySelectorAll('form.role-form').forEach(form => {
+            form.addEventListener('submit', e => {
+                const select = form.querySelector('select[name="role"]');
+                const newRole = select.value;
+                const currentRole = form.dataset.currentRole;
+
+                // Admin seçilmediyse ya da kişi zaten Admin ise soru sorma, form normal gitsin
+                if (newRole !== ADMIN_ROLE || currentRole === ADMIN_ROLE) {
+                    return;
+                }
+
+                const ok = confirm(
+                    `${form.dataset.username} kullanıcısını Admin yapmak istediğine emin misin?\n\n` +
+                    'Tüm kullanıcıları, ekipleri ve projeleri yönetebilecek.'
+                );
+
+                if (!ok) {
+                    // İptal: formu gönderme
+                    e.preventDefault();
+                    // Açılır listeyi gerçek role geri çek (rolsüzse "Seç…" seçeneğine döner)
+                    select.value = currentRole;
+                }
+            });
+        });
+    </script>
+}
