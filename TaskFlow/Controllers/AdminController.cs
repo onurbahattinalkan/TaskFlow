@@ -1,3 +1,4 @@
+using TaskFlow.Helpers;     // RoleNotice için
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -5,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using TaskFlow.Data;        // YENİ: AppDbContext için
 using TaskFlow.Models;
 using TaskFlow.ViewModels;
+
 
 namespace TaskFlow.Controllers;
 
@@ -196,15 +198,30 @@ public class AdminController : Controller
             return RedirectToAction(nameof(Roles));
         }
 
-        // Her şey yolunda: değişiklikleri kalıcı yap
-        await transaction.CommitAsync();
-
         // Rolü yoksa "Rol yok" yaz (ör. "test1: Rol yok → User")
         var oldText = string.IsNullOrEmpty(oldRole) ? "Rol yok" : oldRole;
+
+        // Rolü değişen kişiye tek seferlik bildirim: AspNetUserTokens tablosuna yazılır.
+        // Kişi bir sonraki açtığı sayfada görür, sonra silinir (RoleNoticeViewComponent).
+        // Okunmamış eski bir mesaj varsa üzerine yazılır → en son değişiklik geçerli.
+        // Transaction'ın içinde: mesaj kaydedilemezse rol değişikliği de geri alınır.
+        var noticeResult = await _userManager.SetAuthenticationTokenAsync(
+            user, RoleNotice.Provider, RoleNotice.Name,
+            $"Rolün {oldText} → {role} olarak değiştirildi.");
+        if (!noticeResult.Succeeded)
+        {
+            TempData["Error"] = "Bildirim kaydedilemediği için rol değiştirilmedi.";
+            return RedirectToAction(nameof(Roles));
+        }
+
+        // Her şey yolunda: rol + bildirim birlikte kalıcı olsun
+        await transaction.CommitAsync();
+
         TempData["Success"] = $"{user.UserName}: {oldText} → {role}";
 
         return RedirectToAction(nameof(Roles));
     }
+    
 
 
 
