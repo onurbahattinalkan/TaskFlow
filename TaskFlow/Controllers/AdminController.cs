@@ -119,6 +119,95 @@ public class AdminController : Controller
         return View(model);
     }
 
+
+    // ------------------------------------------------------------------
+    // POST /Admin/ChangeRole  → bir kullanıcının sistem rolünü değiştirir
+    // Form alanları: userId (gizli input), role (açılır liste)
+    // ------------------------------------------------------------------
+    [HttpPost]
+    [ValidateAntiForgeryToken]   // başka siteden sahte form gönderilmesin
+    public async Task<IActionResult> ChangeRole(string? userId, string? role)
+    {
+        // 1) Gelen veri geçerli mi? Rol sadece AppRoles.All içindekilerden biri olabilir.
+        //    Normal kullanımda buraya düşülmez; F12 ile oynanmış istek → 400
+        if (string.IsNullOrWhiteSpace(userId) || role == null || !AppRoles.All.Contains(role))
+        {
+            return BadRequest();
+        }
+
+        // 2) Admin kendi rolünü değiştiremez (sayfada form yok ama elle gönderilebilir)
+        var myId = _userManager.GetUserId(User);
+        if (userId == myId)
+        {
+            TempData["Error"] = "Kendi rolünü değiştiremezsin.";
+            return RedirectToAction(nameof(Roles));
+        }
+
+        // 3) Kullanıcı var mı?
+        var user = await _userManager.FindByIdAsync(userId);
+        if (user == null)
+        {
+            return NotFound();
+        }
+
+        // Şu anki rolleri ve "ana rol" (Admin varsa Admin, yoksa User, yoksa boş)
+        var currentRoles = await _userManager.GetRolesAsync(user);
+        var oldRole = MainRole(currentRoles);
+
+        // 4) Değişiklik yoksa veritabanına hiç dokunma
+        if (oldRole == role)
+        {
+            TempData["Success"] = $"{user.UserName} zaten {role}; değişiklik yapılmadı.";
+            return RedirectToAction(nameof(Roles));
+        }
+
+        // 5) Admin → User yapılıyorsa: bu kişi son Admin mi?
+        if (oldRole == AppRoles.Admin)
+        {
+            var admins = await _userManager.GetUsersInRoleAsync(AppRoles.Admin);
+            if (admins.Count <= 1)
+            {
+                TempData["Error"] = $"{user.UserName} sistemdeki son Admin; rolü değiştirilemez. Sistemde en az bir Admin kalmalı.";
+                return RedirectToAction(nameof(Roles));
+            }
+        }
+
+        // 6) Değiştir: eski rolleri çıkar, yenisini ekle.
+        //    İkisi tek transaction içinde: biri hata verirse hiçbiri kaydedilmez (kullanıcı rolsüz kalmaz).
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+
+        if (currentRoles.Count > 0)
+        {
+            var removeResult = await _userManager.RemoveFromRolesAsync(user, currentRoles);
+            if (!removeResult.Succeeded)
+            {
+                // CommitAsync çağrılmadan çıkılırsa transaction otomatik geri alınır
+                TempData["Error"] = "Eski rol kaldırılamadı: " +
+                    string.Join(" ", removeResult.Errors.Select(e => e.Description));
+                return RedirectToAction(nameof(Roles));
+            }
+        }
+
+        var addResult = await _userManager.AddToRoleAsync(user, role);
+        if (!addResult.Succeeded)
+        {
+            TempData["Error"] = "Yeni rol eklenemedi: " +
+                string.Join(" ", addResult.Errors.Select(e => e.Description));
+            return RedirectToAction(nameof(Roles));
+        }
+
+        // Her şey yolunda: değişiklikleri kalıcı yap
+        await transaction.CommitAsync();
+
+        // Rolü yoksa "Rol yok" yaz (ör. "test1: Rol yok → User")
+        var oldText = string.IsNullOrEmpty(oldRole) ? "Rol yok" : oldRole;
+        TempData["Success"] = $"{user.UserName}: {oldText} → {role}";
+
+        return RedirectToAction(nameof(Roles));
+    }
+
+
+
     // Kullanıcının rol listesinden tek bir "ana rol" çıkarır.
     // Admin rolü varsa Admin sayılır (daha yetkili olan); yoksa User; hiçbiri yoksa boş metin.
     // 3. adımda ChangeRole metodu da bunu kullanacak.
@@ -128,6 +217,7 @@ public class AdminController : Controller
         if (roles.Contains(AppRoles.User)) return AppRoles.User;
         return string.Empty;
     }
+
 
 
 
