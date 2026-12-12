@@ -27,11 +27,40 @@
     </div>
 }
 
+@* ---------- ROL SEKMELERİ ---------- *@
+@* Hiç projesi olmayana sekme gösterme. Her sekme bir link (?role=...): adres paylaşılabilir,
+   geri tuşuyla önceki sekmeye dönülür. Sayılar her zaman TÜM projelere göredir. *@
+@if (Model.TotalCount > 0)
+{
+    <ul class="nav nav-pills task-filter-tabs flex-wrap gap-1 mb-3" aria-label="Ekipteki rolüme göre filtrele">
+        @foreach (var f in ProjectRoleFilters.All)
+        {
+            var active = Model.Role == f;
+            <li class="nav-item">
+                @* Tümü için role değeri null → adrese eklenmez (/Projects) *@
+                <a class="nav-link @(active ? "active" : "")"
+                   asp-action="Index"
+                   asp-route-role="@(f == ProjectRoleFilter.All ? null : f.ToString().ToLowerInvariant())">
+                    @ProjectRoleFilters.Text(f)
+                    <span class="badge rounded-pill ms-1 @ProjectRoleFilters.BadgeCss(f)">@Model.Counts.GetValueOrDefault(f)</span>
+                </a>
+            </li>
+        }
+    </ul>
+}
+
 @* ---------- PROJE KARTLARI ---------- *@
-@if (!Model.Projects.Any())
+@if (Model.TotalCount == 0)
 {
     <div class="alert alert-info">
         Üyesi olduğun ekiplerde henüz proje yok. Bir ekibe katıl ya da lideri olduğun bir ekip için aşağıdan proje oluştur.
+    </div>
+}
+else if (!Model.Projects.Any())
+{
+    @* Projesi var ama seçili sekmede yok (ör. hiçbir ekibin lideri değil, "Lideri olduğum" seçili) *@
+    <div class="alert alert-secondary mb-5">
+        Bu sekmede proje yok. <a asp-action="Index">Tüm projelerimi göster</a>
     </div>
 }
 else

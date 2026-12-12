@@ -26,11 +26,12 @@ public class ProjectsController : Controller
         _teamAuth = teamAuth;
     }
 
-    // GET: /Projects  →  Üstte proje kartları, altta yeni proje formu
-    public async Task<IActionResult> Index()
+    // GET: /Projects?role=leader  →  Üstte proje kartları (rol sekmeleriyle), altta yeni proje formu
+    // role: boş = Tümü, "leader" = Lideri olduğum, "member" = Üyesi olduğum
+    public async Task<IActionResult> Index(string? role)
     {
         // Form boş bir projeyle başlar
-        var model = await BuildIndexModelAsync(new Project());
+        var model = await BuildIndexModelAsync(new Project(), ProjectRoleFilters.Parse(role));
         return View(model);
     }
 
@@ -294,7 +295,9 @@ public class ProjectsController : Controller
     // Projelerim sayfasının modelini hazırlar (Index GET ve hatalı Create POST kullanır).
     // Herkes (Admin dahil) SADECE üyesi olduğu ekiplerin projelerini görür.
     // Bütün projelerin listesi yönetici panelinde (Admin → Tüm Projeler).
-    private async Task<ProjectsIndexViewModel> BuildIndexModelAsync(Project newProject)
+    // roleFilter: seçili rol sekmesi (hatalı Create sonrası Tümü)
+    private async Task<ProjectsIndexViewModel> BuildIndexModelAsync(
+        Project newProject, ProjectRoleFilter roleFilter = ProjectRoleFilter.All)
     {
         var isAdmin = User.IsInRole(AppRoles.Admin);
 
@@ -336,6 +339,16 @@ public class ProjectsController : Controller
             card.CanManage = isAdmin || card.MyRole == TeamRoles.Leader;
         }
 
+        // Sekme sayıları filtreden ÖNCE hesaplanır (hangi sekme seçili olursa olsun hepsi görünsün)
+        var counts = ProjectRoleFilters.All.ToDictionary(
+            f => f,
+            f => cards.Count(c => ProjectRoleFilters.Matches(c, f)));
+
+        var totalCount = cards.Count;
+
+        // Seçili sekmeye uymayan kartları çıkar (kartlar zaten bellekte, yeni sorgu yok)
+        cards = cards.Where(c => ProjectRoleFilters.Matches(c, roleFilter)).ToList();
+
         // Formdaki ekip listesi: sadece lideri olunan KENDİ ekipleri.
         // (Admin de burada sadece kendi ekiplerini görür; böylece açtığı proje listesinde de çıkar.)
         var leaderTeams = await _context.Teams
@@ -348,6 +361,9 @@ public class ProjectsController : Controller
             Projects = cards,
             NewProject = newProject,
             IsAdmin = isAdmin,
+            Role = roleFilter,
+            Counts = counts,
+            TotalCount = totalCount,
             // TeamId 0 ise (henüz seçilmemiş) hiçbir ekip seçili gelmesin
             LeaderTeams = new SelectList(leaderTeams, "Id", "Name",
                 newProject.TeamId == 0 ? null : newProject.TeamId)
