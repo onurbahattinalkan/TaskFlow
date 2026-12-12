@@ -52,11 +52,12 @@
     <div class="card-header fw-semibold">Hızlı Erişim</div>
     <div class="card-body d-flex flex-wrap gap-2">
         <a class="btn btn-outline-primary" asp-controller="Teams" asp-action="Index">👥 Ekiplerim</a>
-        <a class="btn btn-outline-primary" asp-controller="Projects" asp-action="Index">📁 Projeler</a>
+        @* /Projects artık "Projelerim": sadece Admin'in üyesi olduğu ekiplerin projeleri *@
+        <a class="btn btn-outline-primary" asp-controller="Projects" asp-action="Index">📁 Projelerim</a>
 
         <a class="btn btn-outline-primary" asp-controller="Admin" asp-action="Roles">🔑 Rol Yönetimi</a>
-        @* Henüz yazılmamış sayfa: tıklanamaz. 7. haftada <a ... asp-action="..."> olacak *@
-        <span class="btn btn-outline-secondary disabled" aria-disabled="true">🗂️ Tüm Projeler · yakında</span>
+        @* Sistemdeki TÜM projeler (ekip üyeliğine bakmadan): listeleme + silme *@
+        <a class="btn btn-outline-primary" asp-controller="Admin" asp-action="Projects">🗂️ Tüm Projeler</a>
     </div>
 </div>
 
