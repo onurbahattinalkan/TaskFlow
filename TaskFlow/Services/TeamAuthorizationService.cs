@@ -81,6 +81,29 @@ public class TeamAuthorizationService : ITeamAuthorizationService
             .ToListAsync();
     }
 
+    public async Task<Dictionary<int, string>> GetMyTeamRolesAsync(ClaimsPrincipal user)
+    {
+        // Burada Admin kontrolü bilerek YOK: Admin de bir ekibe üyeyse o ekibi alır, değilse almaz
+        var userId = _userManager.GetUserId(user);
+        if (userId == null)
+            return new Dictionary<int, string>();
+
+        // Kullanıcının üyelik satırları (sadece ekip Id'si ve rolü)
+        var rows = await _context.TeamMembers
+            .Where(m => m.UserId == userId)
+            .Select(m => new { m.TeamId, m.TeamRole })
+            .ToListAsync();
+
+        // Ekip başına tek kayıt. (TeamId, UserId) için veritabanında benzersizlik kuralı yok;
+        // olur da aynı ekipte iki satır varsa ToDictionary hata vermesin diye grupluyoruz.
+        // Satırlardan biri Lider ise kişi o ekipte Lider sayılır.
+        return rows
+            .GroupBy(r => r.TeamId)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Any(r => r.TeamRole == TeamRoles.Leader) ? TeamRoles.Leader : TeamRoles.Member);
+    }
+
     public async Task<bool> CanViewTaskAsync(ClaimsPrincipal user, int taskId)
     {
         // Görevin hangi ekibe ait olduğu (görev → proje → ekip).

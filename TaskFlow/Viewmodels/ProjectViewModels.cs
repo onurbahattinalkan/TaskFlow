@@ -22,6 +22,9 @@ public class ProjectCardViewModel
     public int AssignmentCount { get; set; }
     public int DoneCount { get; set; }
 
+    // Kullanıcının bu projenin ekibindeki rolü: "Lider" ya da "Üye" (kartta rozet olarak görünür)
+    public string MyRole { get; set; } = string.Empty;
+
     // Bu kullanıcı projeyi düzenleyip silebilir mi? (ekip lideri ya da Admin)
     public bool CanManage { get; set; }
 
@@ -40,6 +43,9 @@ public class ProjectsIndexViewModel
 
     // Formdaki "Ekip" açılır listesi: sadece lideri olunan ekipler
     public SelectList LeaderTeams { get; set; } = new SelectList(Array.Empty<Team>());
+
+    // Giriş yapan kişi Admin mi? (Admin'e "diğer ekiplerin projeleri yönetici panelinde" notu çıkar)
+    public bool IsAdmin { get; set; }
 
     // Hiçbir ekibin lideri değilse form gösterilmez
     public bool CanCreate => LeaderTeams.Any();

@@ -143,9 +143,11 @@ public class ProjectsController : Controller
         // Tarih kuralı (hata anahtarı da "NewProject." ön ekiyle eklenmeli)
         ValidateDates(project, "NewProject.");
 
-        // Seçilen ekibin lideri (ya da Admin) değilse proje açamaz.
-        // Açılır listede zaten sadece kendi ekipleri var ama form elle değiştirilebilir.
-        if (project.TeamId != 0 && !await _teamAuth.IsLeaderAsync(User, project.TeamId))
+        // Seçilen ekip, kullanıcının lideri olduğu KENDİ ekiplerinden biri olmalı
+        // (formdaki açılır listeyle aynı kural; Admin de kendi ekibi dışına proje açamaz).
+        // Açılır listede zaten sadece bu ekipler var ama form elle değiştirilebilir.
+        var myLeaderTeamIds = MyLeaderTeamIds(await _teamAuth.GetMyTeamRolesAsync(User));
+        if (project.TeamId != 0 && !myLeaderTeamIds.Contains(project.TeamId))
         {
             ModelState.AddModelError("NewProject.TeamId",
                 "Sadece lideri olduğunuz ekiplere proje ekleyebilirsiniz.");
@@ -289,19 +291,26 @@ public class ProjectsController : Controller
 
     // ---------- Yardımcı metotlar ----------
 
-    // Projeler sayfasının modelini hazırlar (Index GET ve hatalı Create POST kullanır)
+    // Projelerim sayfasının modelini hazırlar (Index GET ve hatalı Create POST kullanır).
+    // Herkes (Admin dahil) SADECE üyesi olduğu ekiplerin projelerini görür.
+    // Bütün projelerin listesi yönetici panelinde (Admin → Tüm Projeler).
     private async Task<ProjectsIndexViewModel> BuildIndexModelAsync(Project newProject)
     {
-        // Görebileceği ekipler (üyesi olduğu; Admin'se hepsi)
-        var memberTeamIds = await _teamAuth.GetMemberTeamIdsAsync(User);
+        var isAdmin = User.IsInRole(AppRoles.Admin);
 
-        // Yönetebileceği ekipler (lideri olduğu; Admin'se hepsi)
-        var leaderTeamIds = await _teamAuth.GetLeaderTeamIdsAsync(User);
+        // Kullanıcının kendi ekipleri ve o ekipteki rolü: { ekipId: "Lider"/"Üye" }
+        var myRoles = await _teamAuth.GetMyTeamRolesAsync(User);
+
+        // Kartlar için ekip Id'leri (List: EF bunu SQL'de "TeamId IN (...)" yapar)
+        var myTeamIds = myRoles.Keys.ToList();
+
+        // Lideri olduğu kendi ekipleri (yeni proje formunun listesi)
+        var myLeaderTeamIds = MyLeaderTeamIds(myRoles);
 
         // Kart verileri. Select ile sadece gereken alanları çekiyoruz;
         // sayılar (Count) SQL tarafında hesaplanır, görevler belleğe yüklenmez.
         var cards = await _context.Projects
-            .Where(p => memberTeamIds.Contains(p.TeamId))
+            .Where(p => myTeamIds.Contains(p.TeamId))
             .OrderBy(p => p.Name)
             .Select(p => new ProjectCardViewModel
             {
@@ -319,15 +328,18 @@ public class ProjectsController : Controller
             })
             .ToListAsync();
 
-        // Her kart için "düzenle/sil butonları görünsün mü?"
+        // Her kart için: kullanıcının o ekipteki rolü ve "düzenle/sil butonları görünsün mü?"
         foreach (var card in cards)
         {
-            card.CanManage = leaderTeamIds.Contains(card.TeamId);
+            card.MyRole = myRoles[card.TeamId];
+            // Admin kendi ekibinde Üye olsa bile yönetebilir (diğer sayfalardaki kural aynı)
+            card.CanManage = isAdmin || card.MyRole == TeamRoles.Leader;
         }
 
-        // Formdaki ekip listesi: sadece lideri olunan ekipler
+        // Formdaki ekip listesi: sadece lideri olunan KENDİ ekipleri.
+        // (Admin de burada sadece kendi ekiplerini görür; böylece açtığı proje listesinde de çıkar.)
         var leaderTeams = await _context.Teams
-            .Where(t => leaderTeamIds.Contains(t.Id))
+            .Where(t => myLeaderTeamIds.Contains(t.Id))
             .OrderBy(t => t.Name)
             .ToListAsync();
 
@@ -335,11 +347,16 @@ public class ProjectsController : Controller
         {
             Projects = cards,
             NewProject = newProject,
+            IsAdmin = isAdmin,
             // TeamId 0 ise (henüz seçilmemiş) hiçbir ekip seçili gelmesin
             LeaderTeams = new SelectList(leaderTeams, "Id", "Name",
                 newProject.TeamId == 0 ? null : newProject.TeamId)
         };
     }
+
+    // Rol sözlüğünden lideri olunan ekiplerin Id'lerini çıkarır
+    private static List<int> MyLeaderTeamIds(Dictionary<int, string> myRoles) =>
+        myRoles.Where(r => r.Value == TeamRoles.Leader).Select(r => r.Key).ToList();
 
     // Bitiş tarihi başlangıçtan önce olamaz.
     // prefix: Index formunda alanlar "NewProject.EndDate" olduğu için hata anahtarı da öyle olmalı
@@ -353,7 +370,9 @@ public class ProjectsController : Controller
         }
     }
 
-    // Edit sayfasındaki ekip açılır listesi: sadece lideri olunan ekipler
+    // Edit sayfasındaki ekip açılır listesi: sadece lideri olunan ekipler.
+    // Burada Admin için TÜM ekipler gelir (Projelerim'den farklı): Admin yönetici panelinden
+    // başka bir ekibin projesini düzenlerken projenin şu anki ekibi de listede olmalı.
     private async Task LoadLeaderTeamsAsync(int? selectedTeamId = null)
     {
         var leaderTeamIds = await _teamAuth.GetLeaderTeamIdsAsync(User);
