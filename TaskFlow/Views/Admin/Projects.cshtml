@@ -76,7 +76,10 @@ else
                             <td>@(p.EndDate?.ToString("dd.MM.yyyy") ?? "—")</td>
                             <td class="text-end">
                                 @* Silme her zaman POST. asp-action'lı form anti-forgery token'ı kendisi ekler. *@
-                                <form asp-controller="Admin" asp-action="DeleteProject" method="post" class="d-inline">
+                                @* delete-project-form + data-*: onay penceresi (aşağıdaki JS) bu bilgileri okur *@
+                                <form asp-controller="Admin" asp-action="DeleteProject" method="post"
+                                    class="d-inline delete-project-form"
+                                    data-name="@p.Name" data-tasks="@p.TaskCount" data-comments="@p.CommentCount">
                                     <input type="hidden" name="projectId" value="@p.Id" />
                                     <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
                                 </form>
@@ -122,5 +125,30 @@ else
                 noResult.classList.toggle('d-none', visible > 0);
             });
         }
+
+        
+        // Silmeden önce onay penceresi (sadece yanlış tıklamaya karşı; asıl kontrol sunucuda)
+        document.querySelectorAll('.delete-project-form').forEach(form => {
+            form.addEventListener('submit', e => {
+                // Form üzerindeki data-* alanlarından proje adı ve sayılar
+                const name = form.dataset.name;
+                const tasks = Number(form.dataset.tasks);
+                const comments = Number(form.dataset.comments);
+
+                let message = `"${name}" projesini silmek istediğine emin misin?`;
+
+                // Görev ya da yorum varsa onların da gideceğini söyle
+                if (tasks > 0 || comments > 0) {
+                    message += `\n\n${tasks} görev ve ${comments} yorum da silinecek.`;
+                }
+                message += '\nBu işlem geri alınamaz.';
+
+                // İptal → formu gönderme (sunucuya hiç istek gitmez)
+                if (!confirm(message)) {
+                    e.preventDefault();
+                }
+            });
+        });
+
     </script>
 }
