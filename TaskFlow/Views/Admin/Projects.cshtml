@@ -1,0 +1,118 @@
+@* Yönetici paneli → Tüm Projeler. Veriyi AdminController.Projects hazırlar.
+   /Projects (Projelerim) sayfasından farkı: ekip üyeliğine bakmadan sistemdeki TÜM projeler. *@
+@model AdminProjectsViewModel
+
+@{
+    ViewData["Title"] = "Tüm Projeler";
+}
+
+@* Bir kerelik başarı/hata mesajları (7. adımda silme sonrası "Proje silindi" burada çıkacak) *@
+<partial name="_TempDataAlerts" />
+
+@* Başlık + panele dönüş linki *@
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+    <h2 class="h4 mb-0">Tüm Projeler</h2>
+    <a class="btn btn-sm btn-outline-secondary" asp-controller="Admin" asp-action="Index">← Yönetici Paneli</a>
+</div>
+
+@if (Model.Projects.Count == 0)
+{
+    @* Hiç proje yoksa tablo yerine bilgi kutusu *@
+    <div class="alert alert-info">Sistemde henüz proje yok.</div>
+}
+else
+{
+    <div class="card shadow-sm">
+        <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+            @* Parantez içindeki sayı aramaya göre JavaScript'le güncellenir *@
+            <span class="fw-semibold">Projeler (<span id="project-count">@Model.Projects.Count</span>)</span>
+
+            <input id="project-search" type="search" class="form-control form-control-sm"
+                   style="max-width: 260px;" placeholder="Ara: proje, ekip, lider" />
+        </div>
+
+        <div class="table-responsive">
+            <table id="project-table" class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Proje</th>
+                        <th>Ekip</th>
+                        <th>Lider</th>
+                        <th class="text-center">Görev</th>
+                        <th class="text-center">Yorum</th>
+                        <th>Başlangıç</th>
+                        <th>Bitiş</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var p in Model.Projects)
+                    {
+                        @* Liderler virgülle birleştirilir; hiç lider yoksa boş metin *@
+                        var leaders = string.Join(", ", p.LeaderNames);
+
+                        @* data-search: JavaScript'in arama yapacağı metin *@
+                        <tr data-search="@p.Name @p.TeamName @leaders">
+                            <td>
+                                <a class="fw-semibold" asp-controller="Projects" asp-action="Details" asp-route-id="@p.Id">@p.Name</a>
+                            </td>
+                            <td>
+                                <a asp-controller="Teams" asp-action="Details" asp-route-id="@p.TeamId">@p.TeamName</a>
+                            </td>
+                            <td>
+                                @if (p.LeaderNames.Count > 0)
+                                {
+                                    <span>👑 @leaders</span>
+                                }
+                                else
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                            </td>
+                            <td class="text-center">@p.TaskCount</td>
+                            <td class="text-center">@p.CommentCount</td>
+                            @* DateOnly? → tarih yoksa "—" *@
+                            <td>@(p.StartDate?.ToString("dd.MM.yyyy") ?? "—")</td>
+                            <td>@(p.EndDate?.ToString("dd.MM.yyyy") ?? "—")</td>
+                        </tr>
+                    }
+
+                    @* Arama hiçbir satırla eşleşmezse gösterilecek satır (başta gizli) *@
+                    <tr id="no-result" class="d-none">
+                        <td colspan="7" class="text-center text-muted py-3">Eşleşen proje yok</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+}
+
+@section Scripts {
+    <script>
+        // Sayfa içi arama (Index'teki kullanıcı aramasıyla aynı mantık)
+        const searchInput = document.getElementById('project-search');
+
+        // Hiç proje yoksa arama kutusu sayfada yok → kod çalışmasın, hata vermesin
+        if (searchInput) {
+            const projectRows = document.querySelectorAll('#project-table tbody tr[data-search]');
+            const projectCount = document.getElementById('project-count');
+            const noResult = document.getElementById('no-result');
+
+            searchInput.addEventListener('input', () => {
+                // Türkçe kurallarıyla küçük harfe çevir ("İSTANBUL" → "istanbul")
+                const query = searchInput.value.trim().toLocaleLowerCase('tr');
+                let visible = 0;
+
+                projectRows.forEach(row => {
+                    const match = row.dataset.search.toLocaleLowerCase('tr').includes(query);
+                    // Eşleşmeyen satırı gizle, eşleşeni göster
+                    row.classList.toggle('d-none', !match);
+                    if (match) visible++;
+                });
+
+                projectCount.textContent = visible;
+                // Hiç satır görünmüyorsa "Eşleşen proje yok" satırını göster
+                noResult.classList.toggle('d-none', visible > 0);
+            });
+        }
+    </script>
+}

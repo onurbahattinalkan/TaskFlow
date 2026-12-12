@@ -93,6 +93,58 @@ public class AdminController : Controller
     }
 
 
+    
+    // ------------------------------------------------------------------
+    // GET /Admin/Projects  → sistemdeki TÜM projeler (ekip üyeliğine bakmadan)
+    // Not: /Projects artık "Projelerim"; Admin'e de sadece kendi ekiplerini gösteriyor.
+    //      Bu yüzden burada _context.Projects doğrudan sorgulanıyor.
+    // ------------------------------------------------------------------
+    [HttpGet]
+    public async Task<IActionResult> Projects()
+    {
+        var rows = await _context.Projects
+            // Sadece okuyoruz: EF'in nesneleri takip etmesine gerek yok (daha hafif)
+            .AsNoTracking()
+            // Önce ada göre, aynı isimli projeler varsa Id'ye göre sırala
+            .OrderBy(p => p.Name)
+            .ThenBy(p => p.Id)
+            // Select: veritabanından sadece tabloda gereken alanlar gelir.
+            // Count() gibi işlemler SQL'e çevrilir; görev/yorumlar belleğe yüklenmez.
+            .Select(p => new AdminProjectRowViewModel
+            {
+                Id = p.Id,
+                Name = p.Name,
+                TeamId = p.TeamId,
+
+                // TeamId zorunlu olduğu için ekip her zaman vardır (! uyarıyı susturur)
+                TeamName = p.Team!.Name,
+
+                // Projenin ekibindeki "Lider" rolündeki üyelerin kullanıcı adları
+                LeaderNames = _context.TeamMembers
+                    .Where(tm => tm.TeamId == p.TeamId && tm.TeamRole == TeamRoles.Leader)
+                    .Select(tm => tm.User.UserName ?? string.Empty)
+                    .ToList(),
+
+                // Projenin görev sayısı
+                TaskCount = p.Tasks.Count(),
+
+                // Projenin tüm görevlerindeki yorumların toplamı
+                CommentCount = p.Tasks.SelectMany(t => t.Comments).Count(),
+
+                StartDate = p.StartDate,
+                EndDate = p.EndDate
+            })
+            .ToListAsync();
+
+        var model = new AdminProjectsViewModel
+        {
+            Projects = rows
+        };
+
+        return View(model);
+    }
+
+
     // ------------------------------------------------------------------
     // GET /Admin/Roles  → kullanıcıların sistem rolünü değiştirme sayfası
     // ------------------------------------------------------------------
