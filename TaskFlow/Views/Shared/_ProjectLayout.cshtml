@@ -45,6 +45,11 @@
 
     @* ---------- SAYFA İÇERİĞİ ---------- *@
     <section class="col-md-9 col-lg-10">
+        @* Admin ekibinde olmadığı bir projeye bakıyorsa uyarı (diğer herkese boş) *@
+        @if (nav != null)
+        {
+            @await Component.InvokeAsync("ProjectAccessNotice", new { projectId = nav.ProjectId })
+        }
         @RenderBody()
     </section>
 </div>

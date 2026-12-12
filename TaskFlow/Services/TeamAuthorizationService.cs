@@ -104,6 +104,17 @@ public class TeamAuthorizationService : ITeamAuthorizationService
                 g => g.Any(r => r.TeamRole == TeamRoles.Leader) ? TeamRoles.Leader : TeamRoles.Member);
     }
 
+    public async Task<bool> IsOwnTeamAsync(ClaimsPrincipal user, int teamId)
+    {
+        // IsMemberAsync'in Admin kontrolü OLMAYAN hali
+        var userId = _userManager.GetUserId(user);
+        if (userId == null)
+            return false;
+
+        return await _context.TeamMembers
+            .AnyAsync(m => m.TeamId == teamId && m.UserId == userId);
+    }
+
     public async Task<bool> CanViewTaskAsync(ClaimsPrincipal user, int taskId)
     {
         // Görevin hangi ekibe ait olduğu (görev → proje → ekip).
