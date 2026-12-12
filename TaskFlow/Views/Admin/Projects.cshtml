@@ -42,6 +42,7 @@ else
                         <th class="text-center">Yorum</th>
                         <th>Başlangıç</th>
                         <th>Bitiş</th>
+                        <th class="text-end">İşlem</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -73,12 +74,19 @@ else
                             @* DateOnly? → tarih yoksa "—" *@
                             <td>@(p.StartDate?.ToString("dd.MM.yyyy") ?? "—")</td>
                             <td>@(p.EndDate?.ToString("dd.MM.yyyy") ?? "—")</td>
+                            <td class="text-end">
+                                @* Silme her zaman POST. asp-action'lı form anti-forgery token'ı kendisi ekler. *@
+                                <form asp-controller="Admin" asp-action="DeleteProject" method="post" class="d-inline">
+                                    <input type="hidden" name="projectId" value="@p.Id" />
+                                    <button type="submit" class="btn btn-sm btn-outline-danger">Sil</button>
+                                </form>
+                            </td>
                         </tr>
                     }
 
                     @* Arama hiçbir satırla eşleşmezse gösterilecek satır (başta gizli) *@
                     <tr id="no-result" class="d-none">
-                        <td colspan="7" class="text-center text-muted py-3">Eşleşen proje yok</td>
+                        <td colspan="8" class="text-center text-muted py-3">Eşleşen proje yok</td>
                     </tr>
                 </tbody>
             </table>

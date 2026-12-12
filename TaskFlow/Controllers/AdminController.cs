@@ -144,6 +144,51 @@ public class AdminController : Controller
         return View(model);
     }
 
+    
+    // ------------------------------------------------------------------
+    // POST /Admin/DeleteProject  → bir projeyi (ve ona bağlı her şeyi) siler
+    // Form alanı: projectId (gizli input). İşlemden sonra Tüm Projeler sayfasına döner.
+    // ------------------------------------------------------------------
+    [HttpPost]
+    [ValidateAntiForgeryToken]   // başka siteden sahte form gönderilmesin
+    public async Task<IActionResult> DeleteProject(int projectId)
+    {
+        // 1) Projeyi TEK BAŞINA yükle (Include YOK!).
+        //    Görev/kategori yüklenirse EF onları kendi sırasıyla tek tek siler;
+        //    kategori görevden önce silinirse Task→Category (NoAction) kuralı hata verir.
+        //    Sadece proje silinince gerisini PostgreSQL cascade ile aynı ifadede siler.
+        var project = await _context.Projects.FirstOrDefaultAsync(p => p.Id == projectId);
+
+        // 2) Proje yoksa (başka sekmede/başka Admin tarafından az önce silinmiş olabilir)
+        if (project == null)
+        {
+            TempData["Error"] = "Proje bulunamadı; daha önce silinmiş olabilir.";
+            return RedirectToAction(nameof(Projects));
+        }
+
+        // 3) Mesajda göstermek için SİLMEDEN ÖNCE say (sonra sayacak bir şey kalmaz)
+        var taskCount = await _context.Tasks.CountAsync(t => t.ProjectId == projectId);
+        var commentCount = await _context.Comments.CountAsync(c => c.TaskItem!.ProjectId == projectId);
+
+        // 4) Sil. Cascade zinciri (veritabanında):
+        //    Proje → Görevler + Kategoriler, Görevler → Atamalar + Yorumlar
+        _context.Projects.Remove(project);
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Veritabanı silmeyi reddederse uygulama çökmesin, mesaj gösterilsin
+            TempData["Error"] = $"\"{project.Name}\" silinemedi: veritabanı hatası oluştu.";
+            return RedirectToAction(nameof(Projects));
+        }
+
+        // 5) Başarılı: kaç görev/yorumun birlikte gittiğini de söyle
+        TempData["Success"] = $"\"{project.Name}\" projesi silindi ({taskCount} görev, {commentCount} yorum ile birlikte).";
+        return RedirectToAction(nameof(Projects));
+    }
+
 
     // ------------------------------------------------------------------
     // GET /Admin/Roles  → kullanıcıların sistem rolünü değiştirme sayfası
