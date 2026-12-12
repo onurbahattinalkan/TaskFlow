@@ -1,0 +1,10 @@
+@* Admin, ekibinde olmadığı bir projeye baktığında proje sayfalarının üstünde çıkan uyarı.
+   Gösterilip gösterilmeyeceğine ProjectAccessNoticeViewComponent karar verir. *@
+
+<div class="alert alert-warning d-flex align-items-center gap-2 py-2" role="status">
+    <span class="fs-5">🛡️</span>
+    <div class="small">
+        Bu projenin ekibinde değilsin; <strong>Yönetici</strong> olarak görüntülüyorsun.
+        Bu proje <a asp-controller="Projects" asp-action="Index">Projelerim</a> listende görünmez.
+    </div>
+</div>

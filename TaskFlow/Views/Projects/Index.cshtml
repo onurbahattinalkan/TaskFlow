@@ -1,12 +1,13 @@
-@* Projeler sayfası: üstte proje kartları, altta yeni proje formu *@
+@* Projelerim sayfası: üstte kullanıcının KENDİ ekiplerinin proje kartları, altta yeni proje formu.
+   Admin dahil herkes sadece üyesi olduğu ekiplerin projelerini görür; tüm projeler yönetici panelinde. *@
 @model ProjectsIndexViewModel
 
 @{
-    ViewData["Title"] = "Projeler";
+    ViewData["Title"] = "Projelerim";
 }
 
 <div class="d-flex justify-content-between align-items-center mb-3">
-    <h1 class="mb-0">Projeler</h1>
+    <h1 class="mb-0">Projelerim</h1>
     @* Buton sayfanın altındaki forma kaydırır (sadece proje açabilenlere) *@
     @if (Model.CanCreate)
     {
@@ -17,11 +18,49 @@
 @* Başarı / hata mesajları (TempData) *@
 <partial name="_TempDataAlerts" />
 
+@* Admin'e not: bu sayfa onun da sadece kendi ekiplerini gösterir *@
+@if (Model.IsAdmin)
+{
+    <div class="alert alert-light border small">
+        Burada sadece üyesi olduğun ekiplerin projeleri var.
+        Diğer ekiplerin projeleri için <a asp-controller="Admin" asp-action="Index">Yönetici Paneli</a>.
+    </div>
+}
+
+@* ---------- ROL SEKMELERİ ---------- *@
+@* Hiç projesi olmayana sekme gösterme. Her sekme bir link (?role=...): adres paylaşılabilir,
+   geri tuşuyla önceki sekmeye dönülür. Sayılar her zaman TÜM projelere göredir. *@
+@if (Model.TotalCount > 0)
+{
+    <ul class="nav nav-pills task-filter-tabs flex-wrap gap-1 mb-3" aria-label="Ekipteki rolüme göre filtrele">
+        @foreach (var f in ProjectRoleFilters.All)
+        {
+            var active = Model.Role == f;
+            <li class="nav-item">
+                @* Tümü için role değeri null → adrese eklenmez (/Projects) *@
+                <a class="nav-link @(active ? "active" : "")"
+                   asp-action="Index"
+                   asp-route-role="@(f == ProjectRoleFilter.All ? null : f.ToString().ToLowerInvariant())">
+                    @ProjectRoleFilters.Text(f)
+                    <span class="badge rounded-pill ms-1 @ProjectRoleFilters.BadgeCss(f)">@Model.Counts.GetValueOrDefault(f)</span>
+                </a>
+            </li>
+        }
+    </ul>
+}
+
 @* ---------- PROJE KARTLARI ---------- *@
-@if (!Model.Projects.Any())
+@if (Model.TotalCount == 0)
 {
     <div class="alert alert-info">
-        Henüz görebileceğin bir proje yok. Bir ekibe katıl ya da lideri olduğun bir ekip için aşağıdan proje oluştur.
+        Üyesi olduğun ekiplerde henüz proje yok. Bir ekibe katıl ya da lideri olduğun bir ekip için aşağıdan proje oluştur.
+    </div>
+}
+else if (!Model.Projects.Any())
+{
+    @* Projesi var ama seçili sekmede yok (ör. hiçbir ekibin lideri değil, "Lideri olduğum" seçili) *@
+    <div class="alert alert-secondary mb-5">
+        Bu sekmede proje yok. <a asp-action="Index">Tüm projelerimi göster</a>
     </div>
 }
 else
@@ -42,6 +81,18 @@ else
                                    class="stretched-link text-decoration-none text-dark">@p.Name</a>
                             </h5>
                             <span class="badge text-bg-light border">@p.TeamName</span>
+                        </div>
+
+                        @* Kullanıcının bu ekipteki rolü *@
+                        <div class="mb-2">
+                            @if (p.MyRole == TeamRoles.Leader)
+                            {
+                                <span class="badge text-bg-warning">👑 Lider</span>
+                            }
+                            else
+                            {
+                                <span class="badge text-bg-secondary">Üye</span>
+                            }
                         </div>
 
                         @* Açıklama varsa ilk 100 karakteri *@

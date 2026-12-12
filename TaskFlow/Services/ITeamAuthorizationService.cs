@@ -21,6 +21,15 @@ public interface ITeamAuthorizationService
     // Admin için TÜM ekiplerin Id'lerini döner.
     Task<List<int>> GetLeaderTeamIdsAsync(ClaimsPrincipal user);
 
+    // Kişinin GERÇEKTEN üyesi olduğu ekipler ve o ekipteki rolü: { ekipId: "Lider" / "Üye" }.
+    // Yukarıdakilerden farkı: Admin'e ayrıcalık YOK, Admin de sadece kendi ekiplerini alır.
+    // "Projelerim" sayfası bunu kullanır; bütün projeler yönetici panelinde listelenir.
+    Task<Dictionary<int, string>> GetMyTeamRolesAsync(ClaimsPrincipal user);
+
+    // Kişi bu ekibin GERÇEKTEN üyesi mi? (IsMemberAsync'ten farkı: Admin'e ayrıcalık YOK)
+    // Proje sayfalarında "ekibinde olmadığın bir projeye Yönetici olarak bakıyorsun" uyarısı için.
+    Task<bool> IsOwnTeamAsync(ClaimsPrincipal user, int teamId);
+
     // Kişi bu görevi (görev sayfasını ve yorumlarını) görebilir mi?
     // Lider/Admin: projedeki her görevi; normal üye: sadece kendisine atanmış görevi.
     // Görev yoksa false döner (önce görevin varlığını kontrol edip 404 verin).

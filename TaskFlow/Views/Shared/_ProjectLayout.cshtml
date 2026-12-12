@@ -14,7 +14,7 @@
     @* ---------- SOL MENÜ ---------- *@
     <aside class="col-md-3 col-lg-2">
         <div class="project-sidebar">
-            <a asp-controller="Projects" asp-action="Index" class="small text-muted text-decoration-none">← Projeler</a>
+            <a asp-controller="Projects" asp-action="Index" class="small text-muted text-decoration-none">← Projelerim</a>
 
             <div class="mt-2 mb-3">
                 <div class="fw-semibold">@nav?.ProjectName</div>
@@ -45,6 +45,11 @@
 
     @* ---------- SAYFA İÇERİĞİ ---------- *@
     <section class="col-md-9 col-lg-10">
+        @* Admin ekibinde olmadığı bir projeye bakıyorsa uyarı (diğer herkese boş) *@
+        @if (nav != null)
+        {
+            @await Component.InvokeAsync("ProjectAccessNotice", new { projectId = nav.ProjectId })
+        }
         @RenderBody()
     </section>
 </div>
