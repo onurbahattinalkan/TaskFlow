@@ -51,7 +51,8 @@
             </div>
         </nav>
     </header>
-    <div class="container">
+    @* flex-grow-1: içerik alanı boş kalan yüksekliği doldurur, alt bilgiyi en alta iter *@
+    <div class="container flex-grow-1"">
         <main role="main" class="pb-3">
             @* Rolü değiştiyse bir kez gösterilen bildirim (yoksa hiçbir şey çizmez) *@
             @await Component.InvokeAsync("RoleNotice")

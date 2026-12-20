@@ -12,13 +12,13 @@ html {
   box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
 }
 
-html {
-  position: relative;
-  min-height: 100%;
-}
-
+/* Sayfa en az ekran boyu kadar uzun olsun ve öğeler alt alta dizilsin.
+   Ortadaki içerik alanı (flex-grow-1) boş yeri doldurur, böylece içerik kısa olsa da
+   alt bilgi ekranın en altında durur. Alt bilgiye sabit yükseklik/boşluk gerekmez. */
 body {
-  margin-bottom: 60px;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
 }
 
 .form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {

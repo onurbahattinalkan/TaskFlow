@@ -39,10 +39,10 @@ button.accept-policy {
   line-height: inherit;
 }
 
+/* Alt bilgi: normal akışta, sayfanın sonunda.
+   Eskiden position:absolute + white-space:nowrap idi; telefonda uzun yazı
+   tek satıra sığmayıp sayfayı sağa taşırıyordu (yatay kaydırma çubuğu). */
 .footer {
-  position: absolute;
-  bottom: 0;
-  width: 100%;
-  white-space: nowrap;
-  line-height: 60px;
+  padding: 1rem 0;
+  font-size: .875rem;
 }
