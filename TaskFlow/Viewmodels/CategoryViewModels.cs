@@ -37,6 +37,8 @@ public class CategoryFormViewModel
     public string Name { get; set; } = string.Empty;
 
     // Paletten seçilen renk (#RRGGBB)
+    // Mesaj, CategoriesController'daki "Paletten bir renk seçin." ile aynı
+    [Required(ErrorMessage = "Paletten bir renk seçin.")]
     [Display(Name = "Renk")]
     public string Color { get; set; } = CategoryColors.Default;
 }

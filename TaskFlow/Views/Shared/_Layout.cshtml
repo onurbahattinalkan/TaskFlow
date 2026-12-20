@@ -19,14 +19,16 @@
 </head>
 <body>
     <header>
-        <nav class="navbar navbar-expand-sm navbar-toggleable-sm navbar-light bg-white border-bottom box-shadow mb-3">
+        @* expand-md: menü 768 px ve üstünde yatay açılır, altında ☰ düğmesine girer.
+            (sm = 576 px idi; öğeler o genişliğe sığmayıp iki satıra düşüyordu) *@
+        <nav class="navbar navbar-expand-md navbar-toggleable-md navbar-light bg-white border-bottom box-shadow mb-3">
             <div class="container-fluid">
                 <a class="navbar-brand" asp-area="" asp-controller="@homeController" asp-action="Index">TaskFlow</a>
                 <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target=".navbar-collapse" aria-controls="navbarSupportedContent"
                         aria-expanded="false" aria-label="Menüyü aç/kapat">
                     <span class="navbar-toggler-icon"></span>
                 </button>
-                <div class="navbar-collapse collapse d-sm-inline-flex justify-content-between">
+                <div class="navbar-collapse collapse d-md-inline-flex justify-content-between">
                     <ul class="navbar-nav flex-grow-1">
                         @* Admin için yönetici paneli, diğerleri için ana sayfa *@
                         <li class="nav-item">
@@ -51,7 +53,8 @@
             </div>
         </nav>
     </header>
-    <div class="container">
+    @* flex-grow-1: içerik alanı boş kalan yüksekliği doldurur, alt bilgiyi en alta iter *@
+    <div class="container flex-grow-1"">
         <main role="main" class="pb-3">
             @* Rolü değiştiyse bir kez gösterilen bildirim (yoksa hiçbir şey çizmez) *@
             @await Component.InvokeAsync("RoleNotice")

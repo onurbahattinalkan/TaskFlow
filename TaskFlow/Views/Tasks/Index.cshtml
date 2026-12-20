@@ -173,7 +173,8 @@ else
                         <th style="width: 2rem;"></th>
                         <th>Görev</th>
                         <th>Kategori</th>
-                        <th>Atanma</th>
+                         @* Telefonda gizli (yer kazanmak için), 768 px ve üstünde görünür *@
+                        <th class="d-none d-md-table-cell">Atanma</th>
                         <th>Deadline</th>
                         <th>Kalan</th>
                         <th>Durum</th>
@@ -204,7 +205,7 @@ else
                                 }
                             </td>
                             <td><span class="badge" style="background-color: @r.CategoryColor;">@r.CategoryName</span></td>
-                            <td class="small">@TimeHelper.Format(r.AssignedAt)</td>
+                            <td class="small d-none d-md-table-cell">@TimeHelper.Format(r.AssignedAt)</td>
                             <td class="small">@TimeHelper.Format(r.DueDate)</td>
                             <td class="small">
                                 @if (r.Status == TaskItemStatus.Done)
@@ -318,8 +319,17 @@ else
                 initTaskForm(body);
                 const form = body.querySelector('form');
 
+                // Bu form sayfaya sonradan (fetch ile) geldi. Doğrulama kütüphanesi formları
+                // sayfa açılırken taradığı için bunu görmedi; şimdi bu formu da taratıyoruz.
+                // (400 sonrası form yeniden çizilince bu fonksiyon tekrar çalışır, yeni form da taranır.)
+                $.validator.unobtrusive.parse(form);
+
                 form.addEventListener('submit', async e => {
                     e.preventDefault();   // normal (sayfa değiştiren) gönderimi engelle
+
+                    // Kurala uymayan alan varsa (ör. görev adı boş) hata mesajları alanların
+                    // altında hemen görünür; sunucuya istek gönderme.
+                    if (!$(form).valid()) return;
 
                     // FormData: formdaki tüm alanlar + anti-forgery token
                     const res = await fetch(form.action, { method: 'POST', body: new FormData(form) });

@@ -21,8 +21,9 @@
                 <div class="small text-muted">@nav?.TeamName</div>
             </div>
 
-            @* nav-pills + flex-column: Bootstrap'in dikey menüsü *@
-            <nav class="nav nav-pills flex-column gap-1">
+            @* Telefonda: linkler tek satırda yan yana (flex-nowrap), sığmazsa yana kaydırılır.
+            768 px ve üstünde (flex-md-column): eskisi gibi alt alta dikey menü. *@
+            <nav class="nav nav-pills flex-nowrap flex-md-column gap-1 project-nav">
                 <a class="nav-link @Active(ProjectTabs.Overview)"
                    asp-controller="Projects" asp-action="Details" asp-route-id="@nav?.ProjectId">📊 Genel Bakış</a>
 

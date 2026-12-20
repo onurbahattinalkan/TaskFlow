@@ -8,7 +8,9 @@ namespace TaskFlow.ViewModels;
 // Formdaki bir kişi satırı: seçildi mi + deadline'ı
 public class AssigneeInput
 {
-    // Formda gizli alan olarak gelir
+    // Formda gizli alan olarak gelir.
+    // Nullable açık olduğu için ASP.NET buraya gizlice İngilizce mesajlı [Required] ekliyordu; açıkça Türkçe yazıyoruz.
+    [Required(ErrorMessage = "Kişi bilgisi eksik.")]
     public string UserId { get; set; } = string.Empty;
 
     // Sadece ekranda göstermek için; formdan GELMEZ.
@@ -52,7 +54,8 @@ public class TaskCreateViewModel
     [StringLength(50, ErrorMessage = "Kategori adı en fazla 50 karakter olabilir.")]
     [Display(Name = "Yeni kategori")]
     public string? NewCategoryName { get; set; }
-
+    
+    [Required(ErrorMessage = "Paletten bir renk seçin.")]
     // Yeni kategorinin rengi (paletten)
     public string NewCategoryColor { get; set; } = CategoryColors.Default;
 

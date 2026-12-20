@@ -1,2 +1,6 @@
 ﻿<script src="~/lib/jquery-validation/dist/jquery.validate.min.js"></script>
 <script src="~/lib/jquery-validation-unobtrusive/dist/jquery.validate.unobtrusive.min.js"></script>
+
+@* Kütüphanenin hazır mesajlarını Türkçeleştir. Kütüphaneden SONRA yüklenmeli
+   (önce yüklenirse $.validator henüz yoktur). Bu partial'ı kullanan tüm formlar etkilenir. *@
+<script src="~/js/validation-tr.js" asp-append-version="true"></script>
