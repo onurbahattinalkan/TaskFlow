@@ -84,10 +84,12 @@
         <div class="row g-2 align-items-center mb-2 deadline-row @(f.Assignees[i].Selected ? "" : "d-none")" data-index="@i">
             <div class="col-sm-3 col-form-label">@f.Assignees[i].UserName</div>
             <div class="col-sm-6">
-                @* asp-format: saniyesiz değer (saniyeli değer tarayıcının "geçersiz değer" uyarısına yol açar) *@
+                @* data-msg-min: "min" kuralı bozulunca genel mesaj yerine bu yazılır.
+                   Sunucudaki (TasksController) mesajla aynı, kullanıcı iki yerde de aynı cümleyi görsün. *@
                 <input asp-for="Form.Assignees[i].DueDate" asp-format="{0:yyyy-MM-ddTHH:mm}"
                        type="datetime-local" id="@(p)due-@i"
-                       class="form-control deadline-input" min="@minDue" />
+                       class="form-control deadline-input" min="@minDue"
+                       data-msg-min="Deadline geçmiş bir zaman olamaz." />
                 <span asp-validation-for="Form.Assignees[i].DueDate" class="text-danger small"></span>
             </div>
         </div>
