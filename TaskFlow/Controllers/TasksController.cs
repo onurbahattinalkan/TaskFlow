@@ -563,8 +563,10 @@ public class TasksController : Controller
         if (!string.IsNullOrEmpty(newName))
         {
             // Aynı isim zaten varsa onu kullan (büyük/küçük harf duyarsız)
+            // ILIKE: karşılaştırmanın İKİ tarafı da PostgreSQL'de yapılır. Eskiden sağ taraf C#'ta ToLower()
+            // ile küçültülüyordu; Türkçe Windows'ta "UI".ToLower() = "uı" olduğu için aynı ad kaçıyordu.
             category = await _context.Categories.FirstOrDefaultAsync(c =>
-                c.ProjectId == project.Id && c.Name.ToLower() == newName.ToLower());
+                c.ProjectId == project.Id && EF.Functions.ILike(c.Name, SearchHelper.EscapeLike(newName)));
 
             if (category == null)
             {

@@ -110,7 +110,19 @@ public class CategoriesController : Controller
             Color = form.Color,
             ProjectId = project.Id
         });
-        await _context.SaveChangesAsync();
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Son güvenlik ağı: aynı anda iki kişi aynı adı eklerse yukarıdaki kontrol ikisini de geçirebilir;
+            // veritabanının (ProjectId, Name) benzersizlik kuralı ikincisini reddeder. 500 yerine form hatası göster.
+            ModelState.AddModelError(nameof(form.Name), "Bu projede aynı isimde bir kategori zaten var.");
+            SetProjectNav(project);
+            return View(form);
+        }
 
         TempData["Success"] = $"\"{form.Name.Trim()}\" kategorisi eklendi.";
         return RedirectToAction(nameof(Index), new { projectId = project.Id });
@@ -165,7 +177,18 @@ public class CategoriesController : Controller
 
         category.Name = form.Name.Trim();
         category.Color = form.Color;
-        await _context.SaveChangesAsync();
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Create'teki gibi: benzersizlik kuralına takıldıysa 500 yerine form hatası
+            ModelState.AddModelError(nameof(form.Name), "Bu projede aynı isimde bir kategori zaten var.");
+            SetProjectNav(category.Project);
+            return View(form);
+        }
 
         TempData["Success"] = $"\"{category.Name}\" kategorisi güncellendi.";
         return RedirectToAction(nameof(Index), new { projectId = category.ProjectId });
@@ -258,10 +281,12 @@ public class CategoriesController : Controller
 
         // Aynı projede aynı isim var mı? (büyük/küçük harf duyarsız)
         // Düzenlemede kategorinin KENDİSİ hariç (c.Id != form.Id)
+        // ILIKE: karşılaştırmanın İKİ tarafı da PostgreSQL'de yapılır. Eskiden sağ taraf C#'ta ToLower()
+        // ile küçültülüyordu; Türkçe Windows'ta "UI".ToLower() = "uı" olduğu için aynı ad kaçıyordu.
         var exists = await _context.Categories.AnyAsync(c =>
             c.ProjectId == form.ProjectId &&
             c.Id != form.Id &&
-            c.Name.ToLower() == name.ToLower());
+            EF.Functions.ILike(c.Name, SearchHelper.EscapeLike(name)));
 
         if (exists)
         {

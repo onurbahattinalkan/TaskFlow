@@ -13,6 +13,13 @@ public static class SearchHelper
     // Arama kutusuna en fazla kaç karakter alınır (fazlası kesilir)
     public const int MaxLength = 100;
 
+    // Veritabanında "büyük/küçük harf duyarsız EŞİTLİK" için ILIKE kalıbı hazırlar.
+    // ILIKE'ta % (herhangi metin) ve _ (tek karakter) joker karakterdir; ad içinde geçerlerse
+    // ("Test_1" gibi) düz karakter sayılsınlar diye önlerine \ koyuyoruz (PostgreSQL'in varsayılan kaçış karakteri).
+    // Kullanım: EF.Functions.ILike(c.Name, SearchHelper.EscapeLike(ad))
+    public static string EscapeLike(string text) =>
+        text.Replace(@"\", @"\\").Replace("%", @"\%").Replace("_", @"\_");
+
     // Metni karşılaştırılabilir hale getirir: küçük harf + Türkçe harfler Latin karşılığına.
     // Neden ToLower() yetmiyor? Türkçe kültürde "I".ToLower() = "ı", İngilizcede "i"dir;
     // kullanıcı "api" yazınca "API"yi bulamazdı. Bütün i/ı/İ/I'yı aynı harf sayıyoruz.
