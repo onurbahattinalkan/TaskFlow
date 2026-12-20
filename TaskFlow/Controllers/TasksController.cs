@@ -597,11 +597,23 @@ public class TasksController : Controller
 
         var nowUtc = DateTime.UtcNow;
 
+        // Aynı kişi formda iki kez seçili gelmesin (form elle değiştirilirse olabilir).
+        // Gelirse görevi iki kez atamaya çalışırız ve veritabanının (TaskItemId, UserId)
+        // benzersizlik kuralı 500 hatası verir. API'deki kontrolün aynısı.
+        var seen = new HashSet<string>();
+
         for (int i = 0; i < form.Assignees.Count; i++)
         {
             var a = form.Assignees[i];
             if (!a.Selected)
                 continue;
+
+            // Add false dönerse bu kişi daha önce görüldü
+            if (!seen.Add(a.UserId))
+            {
+                ModelState.AddModelError("Form.Assignees", "Aynı kişi birden fazla kez seçildi.");
+                continue;
+            }
 
             if (!memberIds.Contains(a.UserId))
             {

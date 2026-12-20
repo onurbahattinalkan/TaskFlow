@@ -203,7 +203,18 @@ public class TeamsController : Controller
             UserId = userToAdd.Id,
             TeamRole = TeamRoles.Member
         });
-        await _context.SaveChangesAsync();
+
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException)
+        {
+            // Aynı anda gelen ikinci istek (çift tıklama): 3. adımdaki kontrolü geçti ama
+            // veritabanındaki (TeamId, UserId) benzersizlik kuralına takıldı → kişi zaten eklenmiş
+            TempData["Error"] = $"{userToAdd.UserName} zaten bu ekibin üyesi.";
+            return RedirectToAction(nameof(Details), new { id = model.TeamId });
+        }
 
         TempData["Success"] = $"{userToAdd.UserName} ekibe üye olarak eklendi.";
         return RedirectToAction(nameof(Details), new { id = model.TeamId });
