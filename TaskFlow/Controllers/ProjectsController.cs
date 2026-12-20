@@ -169,7 +169,8 @@ public class ProjectsController : Controller
     }
 
     // GET: /Projects/Edit/5  →  Formu mevcut bilgilerle dolu göster
-    public async Task<IActionResult> Edit(int? id)
+    // GET: /Projects/Edit/5?returnUrl=/Admin/Projects  →  Kaydedince Tüm Projeler'e dön
+    public async Task<IActionResult> Edit(int? id, string? returnUrl)
     {
         if (id == null)
             return NotFound();
@@ -184,6 +185,7 @@ public class ProjectsController : Controller
             return Forbid();
 
         await LoadLeaderTeamsAsync(project.TeamId);
+        ViewBag.ReturnUrl = SafeReturnUrl(returnUrl);
         return View(project);
     }
 
@@ -191,7 +193,7 @@ public class ProjectsController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     public async Task<IActionResult> Edit(int id,
-        [Bind("Id,Name,Description,StartDate,EndDate,TeamId")] Project project)
+        [Bind("Id,Name,Description,StartDate,EndDate,TeamId")] Project project, string? returnUrl)
     {
         // Adresteki id ile formdaki gizli Id aynı olmalı
         if (id != project.Id)
@@ -223,6 +225,7 @@ public class ProjectsController : Controller
         if (!ModelState.IsValid)
         {
             await LoadLeaderTeamsAsync(project.TeamId);
+            ViewBag.ReturnUrl = SafeReturnUrl(returnUrl);
             return View(project);
         }
 
@@ -241,6 +244,12 @@ public class ProjectsController : Controller
         }
 
         TempData["Success"] = "Proje güncellendi.";
+
+        // Geldiği sayfaya dön (ör. Tüm Projeler); yoksa Projelerim
+        var back = SafeReturnUrl(returnUrl);
+        if (back != null)
+            return LocalRedirect(back);
+
         return RedirectToAction(nameof(Index));
     }
 
@@ -369,6 +378,11 @@ public class ProjectsController : Controller
                 newProject.TeamId == 0 ? null : newProject.TeamId)
         };
     }
+
+    // returnUrl sadece KENDİ sitemizin adresi olabilir (dış siteye yönlendirme / open redirect saldırısına karşı).
+    // Geçerliyse aynısını, değilse null döner.
+    private string? SafeReturnUrl(string? returnUrl) =>
+        !string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl) ? returnUrl : null;
 
     // Rol sözlüğünden lideri olunan ekiplerin Id'lerini çıkarır
     private static List<int> MyLeaderTeamIds(Dictionary<int, string> myRoles) =>

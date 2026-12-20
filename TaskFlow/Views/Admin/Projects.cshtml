@@ -74,7 +74,13 @@ else
                             @* DateOnly? → tarih yoksa "—" *@
                             <td>@(p.StartDate?.ToString("dd.MM.yyyy") ?? "—")</td>
                             <td>@(p.EndDate?.ToString("dd.MM.yyyy") ?? "—")</td>
-                            <td class="text-end">
+                            <td class="text-end text-nowrap">
+                                @* Düzenle: Projects/Edit sayfası (Admin her projede lider sayılır).
+                                   returnUrl: kaydedince ya da vazgeçince bu sayfaya geri dönülsün
+                                   (Projelerim'e değil; orada Admin'in ekibinde olmayan proje görünmez). *@
+                                <a class="btn btn-sm btn-outline-secondary"
+                                   asp-controller="Projects" asp-action="Edit" asp-route-id="@p.Id"
+                                   asp-route-returnUrl="@Url.Action("Projects", "Admin")">Düzenle</a>
                                 @* Silme her zaman POST. asp-action'lı form anti-forgery token'ı kendisi ekler. *@
                                 @* delete-project-form + data-*: onay penceresi (aşağıdaki JS) bu bilgileri okur *@
                                 <form asp-controller="Admin" asp-action="DeleteProject" method="post"

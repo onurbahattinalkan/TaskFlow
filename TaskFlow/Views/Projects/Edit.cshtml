@@ -15,6 +15,8 @@
 
             @* Gizli alan: hangi projeyi düzenlediğimizi POST'a taşır *@
             <input type="hidden" asp-for="Id" />
+            @* Kaydettikten sonra dönülecek sayfa (ör. Tüm Projeler). Boşsa Projelerim'e dönülür. *@
+            <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
 
             @* Proje adı *@
             <div class="mb-3">
@@ -54,7 +56,15 @@
             </div>
 
             <button type="submit" class="btn btn-primary">Kaydet</button>
-            <a asp-action="Index" class="btn btn-secondary">Vazgeç</a>
+            @* Vazgeç: geldiği sayfaya (returnUrl), yoksa Projelerim'e *@
+            @if (!string.IsNullOrEmpty(ViewBag.ReturnUrl as string))
+            {
+                <a href="@ViewBag.ReturnUrl" class="btn btn-secondary">Vazgeç</a>
+            }
+            else
+            {
+                <a asp-action="Index" class="btn btn-secondary">Vazgeç</a>
+            }
         </form>
     </div>
 </div>
