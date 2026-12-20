@@ -64,6 +64,36 @@ builder.Services.ConfigureApplicationCookie(options =>
     // Kullanıcı siteyi kullandıkça bu 7 gün yeniden başlar
     // (aktif kullanıcıyı sürekli çıkış yaptırmamak için)
     options.SlidingExpiration = true;
+
+    // API isteklerinde yönlendirme YAPMA, düz durum kodu dön.
+    // Varsayılan davranış: giriş yoksa Login sayfasına, yetki yoksa AccessDenied sayfasına 302 yönlendirme.
+    // Tarayıcı için doğru, ama API'yi çağıran program (Swagger, mobil uygulama) HTML sayfa değil
+    // 401 / 403 bekler. Bu yüzden adres /api ile başlıyorsa yönlendirme yerine kod dönüyoruz.
+    options.Events.OnRedirectToLogin = context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api"))
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized; // giriş yapılmamış
+            return Task.CompletedTask;
+        }
+
+        // API değilse eski davranış: Login sayfasına yönlendir
+        context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    };
+
+    options.Events.OnRedirectToAccessDenied = context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api"))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden; // giriş var, yetki yok
+            return Task.CompletedTask;
+        }
+
+        // API değilse eski davranış: "Erişim reddedildi" sayfasına yönlendir
+        context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    };
 });
 
 
@@ -121,6 +151,10 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     await DbSeeder.SeedAsync(scope.ServiceProvider);
+
+    // Gösterim için örnek veri (sadece Development + user-secrets'ta DemoData:Enabled = true ise).
+    // Admin hesabını kullandığı için DbSeeder'dan SONRA çağrılır.
+    await DemoDataSeeder.SeedAsync(scope.ServiceProvider);
 }
 
 // Configure the HTTP request pipeline.
@@ -130,6 +164,14 @@ if (!app.Environment.IsDevelopment())
     // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
     app.UseHsts();
 }
+
+// Gövdesi boş 4xx cevaplarda (ör. controller'daki NotFound()) tarayıcıda boş sayfa yerine
+// Türkçe durum sayfası göster (/Home/StatusPage/404).
+// API (/api) ve SignalR (/hubs) adresleri hariç: onları HTML değil program okur,
+// düz durum kodu (veya JSON) almaları gerekir.
+app.UseWhen(
+    ctx => !ctx.Request.Path.StartsWithSegments("/api") && !ctx.Request.Path.StartsWithSegments("/hubs"),
+    branch => branch.UseStatusCodePagesWithReExecute("/Home/StatusPage/{0}"));
 
 // Swagger sayfası sadece geliştirme ortamında açık
 if (app.Environment.IsDevelopment())

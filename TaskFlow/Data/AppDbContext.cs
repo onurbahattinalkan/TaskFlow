@@ -36,6 +36,14 @@ public class AppDbContext : IdentityDbContext<ApplicationUser>
             .HasForeignKey(t => t.CategoryId)
             .OnDelete(DeleteBehavior.NoAction);
 
+        // Bir kişi aynı ekipte yalnızca BİR kez bulunabilir (veritabanı seviyesinde benzersizlik).
+        // Controller'daki "zaten üye mi?" kontrolü tek başına yetmez: "Ekle"ye hızlı çift tıklanırsa
+        // iki istek aynı anda kontrolü geçip iki satır ekleyebilir. Bu index ikinciyi reddeder.
+        // (TeamId ile başladığı için eski tek sütunlu TeamId index'inin yerini de tutar.)
+        builder.Entity<TeamMember>()
+            .HasIndex(m => new { m.TeamId, m.UserId })
+            .IsUnique();
+
         // Görev silinince atamaları da silinsin (Cascade)
         builder.Entity<TaskAssignment>()
             .HasOne(a => a.TaskItem)

@@ -16,6 +16,15 @@
 
                     <div asp-validation-summary="ModelOnly" class="alert alert-danger" role="alert"></div>
 
+                    @* E-posta onaylanmamışsa (controller ShowResendLink = true yapar) tekrar gönderme linki *@
+                    @if (ViewBag.ShowResendLink == true)
+                    {
+                        <p class="small">
+                            Onay maili ulaşmadı mı?
+                            <a asp-action="ResendConfirmation" asp-route-email="@Model.Email">Onay mailini tekrar gönder</a>
+                        </p>
+                    }
+
                     <div class="mb-3">
                         <label asp-for="Email" class="form-label"></label>
                         <input asp-for="Email" class="form-control" autocomplete="email" />

@@ -1,0 +1,54 @@
+@model int
+@{
+    // Durum koduna göre başlık ve açıklama. Tanınmayan kodlar için genel mesaj.
+    var (icon, title, message) = Model switch
+    {
+        404 => ("🔍", "Sayfa bulunamadı",
+                "Aradığınız sayfa ya da kayıt mevcut değil. Silinmiş olabilir veya adres yanlış yazılmış olabilir."),
+        400 => ("⚠️", "Geçersiz istek",
+                "Gönderilen bilgiler anlaşılamadı. Sayfayı yenileyip tekrar deneyin."),
+        403 => ("⛔", "Erişim reddedildi",
+                "Bu sayfayı görüntüleme yetkiniz yok."),
+        405 => ("⚠️", "İzin verilmeyen işlem",
+                "Bu adres bu şekilde çağrılamaz."),
+        _ => ("⚠️", "Bir sorun oluştu",
+              "İsteğiniz tamamlanamadı.")
+    };
+
+    ViewData["Title"] = title;
+
+    // Giriş yapmış kullanıcıyı kendi ana sayfasına, yapmamışı tanıtım sayfasına gönder
+    var isAdmin = User.IsInRole(AppRoles.Admin);
+    var signedIn = User.Identity?.IsAuthenticated == true;
+}
+
+<div class="row justify-content-center">
+    <div class="col-md-7 col-lg-5">
+        <div class="card shadow-sm text-center">
+            <div class="card-body p-4">
+                <div class="display-6 mb-2">@icon</div>
+                <h2 class="h4 mb-1">@title</h2>
+                <p class="text-muted small mb-3">Hata kodu: @Model</p>
+                <p>@message</p>
+
+                <div class="d-flex flex-wrap justify-content-center gap-2 mt-3">
+                    @* history.back(): tarayıcının "geri" tuşuyla aynı *@
+                    <button type="button" class="btn btn-outline-secondary" onclick="history.back()">← Geri dön</button>
+
+                    @if (isAdmin)
+                    {
+                        <a class="btn btn-primary" asp-controller="Admin" asp-action="Index">Yönetici Paneli</a>
+                    }
+                    else if (signedIn)
+                    {
+                        <a class="btn btn-primary" asp-controller="Projects" asp-action="Index">Projelerim</a>
+                    }
+                    else
+                    {
+                        <a class="btn btn-primary" asp-controller="Home" asp-action="Index">Ana sayfa</a>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
