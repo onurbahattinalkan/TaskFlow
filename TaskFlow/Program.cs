@@ -121,6 +121,10 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     await DbSeeder.SeedAsync(scope.ServiceProvider);
+
+    // Gösterim için örnek veri (sadece Development + user-secrets'ta DemoData:Enabled = true ise).
+    // Admin hesabını kullandığı için DbSeeder'dan SONRA çağrılır.
+    await DemoDataSeeder.SeedAsync(scope.ServiceProvider);
 }
 
 // Configure the HTTP request pipeline.
