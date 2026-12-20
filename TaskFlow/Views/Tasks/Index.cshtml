@@ -173,7 +173,8 @@ else
                         <th style="width: 2rem;"></th>
                         <th>Görev</th>
                         <th>Kategori</th>
-                        <th>Atanma</th>
+                         @* Telefonda gizli (yer kazanmak için), 768 px ve üstünde görünür *@
+                        <th class="d-none d-md-table-cell">Atanma</th>
                         <th>Deadline</th>
                         <th>Kalan</th>
                         <th>Durum</th>
@@ -204,7 +205,7 @@ else
                                 }
                             </td>
                             <td><span class="badge" style="background-color: @r.CategoryColor;">@r.CategoryName</span></td>
-                            <td class="small">@TimeHelper.Format(r.AssignedAt)</td>
+                            <td class="small d-none d-md-table-cell">@TimeHelper.Format(r.AssignedAt)</td>
                             <td class="small">@TimeHelper.Format(r.DueDate)</td>
                             <td class="small">
                                 @if (r.Status == TaskItemStatus.Done)
