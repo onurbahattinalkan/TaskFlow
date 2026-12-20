@@ -284,3 +284,27 @@ body {
         width: 22rem;
     }
 }
+
+/* ---------- Telefon (768 px altı) düzenlemeleri ---------- */
+@media (max-width: 767.98px) {
+    /* Proje menüsü içeriğin üstünde duruyor; kayarken ekrana yapışmasın */
+    .project-sidebar {
+        position: static;
+    }
+
+    /* Linkler tek satıra sığmazsa şerit parmakla yana kaydırılabilsin */
+    .project-nav {
+        overflow-x: auto;
+    }
+
+    /* "📊 Genel Bakış" gibi link yazıları kendi içinde alt satıra bölünmesin */
+    .project-nav .nav-link {
+        white-space: nowrap;
+    }
+
+    /* Boş Kanban sütunu telefonda 300 px yer kaplamasın
+       (dokunmatikte sürükle-bırak yok, "Durumu değiştir" menüsü kullanılıyor) */
+    .kanban-column {
+        min-height: 6rem;
+    }
+}
