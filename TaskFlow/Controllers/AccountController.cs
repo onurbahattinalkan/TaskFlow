@@ -21,16 +21,21 @@ public class AccountController : Controller
     // SignInManager: şifre kontrolü + giriş çerezi verme / silme (oturum yönetimi)
     private readonly SignInManager<ApplicationUser> _signInManager;
 
+    // Mail gönderilemediğinde hatanın ayrıntısını konsola/log'a yazmak için
+    private readonly ILogger<AccountController> _logger;
+
     // Parametreleri ASP.NET otomatik verir (Dependency Injection).
     // UserManager'ı 1.1'deki AddIdentity satırı kaydetti, IEmailService'i 1.4'te biz kaydettik.
     public AccountController(
     UserManager<ApplicationUser> userManager,
     SignInManager<ApplicationUser> signInManager,
-    IEmailService emailService)
+    IEmailService emailService,
+    ILogger<AccountController> logger)
     {
         _userManager = userManager;
         _signInManager = signInManager;
         _emailService = emailService;
+        _logger = logger;
     }
 
     // ------------------------------------------------------------------
@@ -85,8 +90,18 @@ public class AccountController : Controller
         // (Admin rolü sadece seed ile verilir; kayıt formundan Admin olunamaz.)
         await _userManager.AddToRoleAsync(user, AppRoles.User);
 
-        // 4) Onay mailini gönder
-        await SendConfirmationEmailAsync(user);
+        // 4) Onay mailini gönder.
+        //    Hesap zaten oluştu; mail gönderilemezse (SMTP hatası, internet yok) 500 hatası verip
+        //    kullanıcıyı ortada bırakmıyoruz. Onay sayfasında uyarı + "tekrar gönder" linki çıkar.
+        try
+        {
+            await SendConfirmationEmailAsync(user);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Onay maili gönderilemedi: {Email}", user.Email);
+            return RedirectToAction(nameof(RegisterConfirmation), new { email = user.Email, emailFailed = true });
+        }
 
         // 5) "Mailinizi kontrol edin" sayfasına yönlendir.
         //    POST'tan sonra yönlendirme yapıyoruz (PRG deseni): kullanıcı F5'e basarsa
@@ -98,11 +113,57 @@ public class AccountController : Controller
     // GET /Account/RegisterConfirmation?email=...  → "Mailinizi kontrol edin" sayfası
     // ------------------------------------------------------------------
     [HttpGet]
-    public IActionResult RegisterConfirmation(string email)
+    // emailFailed: kayıt sırasında mail gönderilemediyse true gelir (sayfada uyarı çıkar)
+    public IActionResult RegisterConfirmation(string email, bool emailFailed = false)
     {
         // ViewBag: controller'dan view'a küçük veri taşımanın kolay yolu
         ViewBag.Email = email;
+        ViewBag.EmailFailed = emailFailed;
         return View();
+    }
+
+    // ------------------------------------------------------------------
+    // GET /Account/ResendConfirmation?email=...  → "Onay mailini tekrar gönder" formu
+    // (Login'de "e-posta onaylanmamış" hatasında ve onay sayfasında link olarak çıkar)
+    // ------------------------------------------------------------------
+    [HttpGet]
+    public IActionResult ResendConfirmation(string? email)
+    {
+        // Linkten geldiyse e-posta kutusu dolu gelsin
+        return View(new ResendConfirmationViewModel { Email = email ?? string.Empty });
+    }
+
+    // ------------------------------------------------------------------
+    // POST /Account/ResendConfirmation  → onaylanmamış hesaba yeni onay maili gönder
+    // ------------------------------------------------------------------
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> ResendConfirmation(ResendConfirmationViewModel model)
+    {
+        if (!ModelState.IsValid)
+            return View(model);
+
+        var user = await _userManager.FindByEmailAsync(model.Email);
+
+        // Sadece kayıtlı VE henüz onaylanmamış hesaba mail gider
+        if (user != null && !user.EmailConfirmed)
+        {
+            try
+            {
+                await SendConfirmationEmailAsync(user);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Onay maili tekrar gönderilemedi: {Email}", model.Email);
+                ModelState.AddModelError(string.Empty,
+                    "Onay maili şu anda gönderilemedi. Lütfen birkaç dakika sonra tekrar deneyin.");
+                return View(model);
+            }
+        }
+
+        // Adres kayıtlı olsun ya da olmasın AYNI sayfaya gidiyoruz:
+        // "bu e-posta kayıtlı değil" demek, hangi adreslerin kayıtlı olduğunu ele verirdi (user enumeration).
+        return RedirectToAction(nameof(RegisterConfirmation), new { email = model.Email });
     }
 
     // ------------------------------------------------------------------
@@ -198,6 +259,9 @@ public class AccountController : Controller
 
         if (result.IsNotAllowed)
         {
+            // View'da "Onay mailini tekrar gönder" linki çıksın
+            ViewBag.ShowResendLink = true;
+
             // RequireConfirmedEmail = true olduğu için onaysız hesap buraya düşer
             ModelState.AddModelError(string.Empty,
                 "E-posta adresiniz henüz onaylanmamış. Lütfen mailinizdeki bağlantıya tıklayın.");

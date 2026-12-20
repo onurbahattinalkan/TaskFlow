@@ -1,20 +1,41 @@
 @{
     ViewData["Title"] = "E-postanızı Kontrol Edin";
+    // Kayıt sırasında mail gönderilemediyse controller true gönderir
+    var emailFailed = ViewBag.EmailFailed as bool? ?? false;
 }
 
 <div class="row justify-content-center">
     <div class="col-md-6 col-lg-5">
         <div class="card shadow-sm text-center">
             <div class="card-body p-4">
-                <h2 class="h4 mb-3">📧 E-postanızı kontrol edin</h2>
-                <p>
-                    @* Controller'da ViewBag.Email'e koyduğumuz adres *@
-                    <strong>@ViewBag.Email</strong> adresine bir onay bağlantısı gönderdik.
-                </p>
-                <p class="text-muted small mb-0">
-                    Hesabınızı kullanabilmek için bağlantıya tıklayın.
-                    Gelen kutunuzda yoksa spam klasörüne bakın.
-                </p>
+                @if (emailFailed)
+                {
+                    @* Hesap oluştu ama mail gitmedi: kullanıcı ne yapacağını bilsin *@
+                    <h2 class="h4 mb-3">⚠️ Hesabınız oluşturuldu</h2>
+                    <div class="alert alert-warning small text-start">
+                        <strong>@ViewBag.Email</strong> adresine onay maili şu anda gönderilemedi.
+                        Birkaç dakika sonra aşağıdaki butonla tekrar deneyebilirsiniz.
+                    </div>
+                    <a class="btn btn-primary" asp-action="ResendConfirmation" asp-route-email="@ViewBag.Email">
+                        Onay mailini tekrar gönder
+                    </a>
+                }
+                else
+                {
+                    <h2 class="h4 mb-3">📧 E-postanızı kontrol edin</h2>
+                    <p>
+                        @* Controller'da ViewBag.Email'e koyduğumuz adres *@
+                        <strong>@ViewBag.Email</strong> adresine bir onay bağlantısı gönderdik.
+                    </p>
+                    <p class="text-muted small">
+                        Hesabınızı kullanabilmek için bağlantıya tıklayın.
+                        Gelen kutunuzda yoksa spam klasörüne bakın.
+                    </p>
+                    <p class="small mb-0">
+                        Mail gelmedi mi?
+                        <a asp-action="ResendConfirmation" asp-route-email="@ViewBag.Email">Tekrar gönder</a>
+                    </p>
+                }
             </div>
         </div>
     </div>
