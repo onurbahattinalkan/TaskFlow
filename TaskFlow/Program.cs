@@ -64,6 +64,36 @@ builder.Services.ConfigureApplicationCookie(options =>
     // Kullanıcı siteyi kullandıkça bu 7 gün yeniden başlar
     // (aktif kullanıcıyı sürekli çıkış yaptırmamak için)
     options.SlidingExpiration = true;
+
+    // API isteklerinde yönlendirme YAPMA, düz durum kodu dön.
+    // Varsayılan davranış: giriş yoksa Login sayfasına, yetki yoksa AccessDenied sayfasına 302 yönlendirme.
+    // Tarayıcı için doğru, ama API'yi çağıran program (Swagger, mobil uygulama) HTML sayfa değil
+    // 401 / 403 bekler. Bu yüzden adres /api ile başlıyorsa yönlendirme yerine kod dönüyoruz.
+    options.Events.OnRedirectToLogin = context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api"))
+        {
+            context.Response.StatusCode = StatusCodes.Status401Unauthorized; // giriş yapılmamış
+            return Task.CompletedTask;
+        }
+
+        // API değilse eski davranış: Login sayfasına yönlendir
+        context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    };
+
+    options.Events.OnRedirectToAccessDenied = context =>
+    {
+        if (context.Request.Path.StartsWithSegments("/api"))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden; // giriş var, yetki yok
+            return Task.CompletedTask;
+        }
+
+        // API değilse eski davranış: "Erişim reddedildi" sayfasına yönlendir
+        context.Response.Redirect(context.RedirectUri);
+        return Task.CompletedTask;
+    };
 });
 
 
