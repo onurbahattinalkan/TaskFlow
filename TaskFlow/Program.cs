@@ -135,6 +135,14 @@ if (!app.Environment.IsDevelopment())
     app.UseHsts();
 }
 
+// Gövdesi boş 4xx cevaplarda (ör. controller'daki NotFound()) tarayıcıda boş sayfa yerine
+// Türkçe durum sayfası göster (/Home/StatusPage/404).
+// API (/api) ve SignalR (/hubs) adresleri hariç: onları HTML değil program okur,
+// düz durum kodu (veya JSON) almaları gerekir.
+app.UseWhen(
+    ctx => !ctx.Request.Path.StartsWithSegments("/api") && !ctx.Request.Path.StartsWithSegments("/hubs"),
+    branch => branch.UseStatusCodePagesWithReExecute("/Home/StatusPage/{0}"));
+
 // Swagger sayfası sadece geliştirme ortamında açık
 if (app.Environment.IsDevelopment())
 {

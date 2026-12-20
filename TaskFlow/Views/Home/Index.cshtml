@@ -1,8 +1,67 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Ana Sayfa";
+    var signedIn = User.Identity?.IsAuthenticated == true;
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+@* Tanıtım sayfası: uygulamanın ne yaptığını kısaca anlatır.
+   Giriş yapmamış kullanıcıya Giriş/Kayıt, giriş yapmış kullanıcıya Projelerim butonu çıkar. *@
+<div class="py-4 py-md-5 text-center">
+    <h1 class="display-5 fw-bold mb-3">TaskFlow</h1>
+    <p class="lead text-muted mx-auto" style="max-width: 640px;">
+        Ekibinizi kurun, projelerinizi oluşturun, görevleri ekip üyelerine son tarihleriyle atayın
+        ve ilerlemeyi Kanban panosundan takip edin.
+    </p>
+
+    <div class="d-flex flex-wrap justify-content-center gap-2 mt-4">
+        @if (signedIn)
+        {
+            <a class="btn btn-primary btn-lg" asp-controller="Projects" asp-action="Index">📁 Projelerime git</a>
+            <a class="btn btn-outline-secondary btn-lg" asp-controller="Teams" asp-action="Index">👥 Ekiplerim</a>
+        }
+        else
+        {
+            <a class="btn btn-primary btn-lg" asp-controller="Account" asp-action="Login">Giriş Yap</a>
+            <a class="btn btn-outline-primary btn-lg" asp-controller="Account" asp-action="Register">Kayıt Ol</a>
+        }
+    </div>
+</div>
+
+@* Özellik kartları: telefonda alt alta (col-12), tablette 2'li, geniş ekranda 4'lü *@
+<div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-lg-3">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <div class="fs-3 mb-2">👥</div>
+                <h2 class="h6 fw-bold">Ekipler ve roller</h2>
+                <p class="small text-muted mb-0">Ekibi kuran Lider olur, üye ekler ve liderliği devredebilir.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-lg-3">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <div class="fs-3 mb-2">✅</div>
+                <h2 class="h6 fw-bold">Görev atama</h2>
+                <p class="small text-muted mb-0">Bir görev birden çok kişiye, her birine ayrı son tarihle atanabilir.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-lg-3">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <div class="fs-3 mb-2">🗂️</div>
+                <h2 class="h6 fw-bold">Kanban panosu</h2>
+                <p class="small text-muted mb-0">Görevlerinizi sürükleyip bırakarak Yapılacak, Devam Ediyor ve Tamamlandı arasında taşıyın.</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-sm-6 col-lg-3">
+        <div class="card h-100 shadow-sm">
+            <div class="card-body">
+                <div class="fs-3 mb-2">🛡️</div>
+                <h2 class="h6 fw-bold">Yönetici paneli</h2>
+                <p class="small text-muted mb-0">Kullanıcılar, roller ve sistemdeki tüm projeler tek yerden yönetilir.</p>
+            </div>
+        </div>
+    </div>
 </div>
