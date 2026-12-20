@@ -120,7 +120,33 @@ builder.Services.AddTransient<IEmailService, SmtpEmailService>();
 builder.Services.AddScoped<ITeamAuthorizationService, TeamAuthorizationService>();
 
 // MVC sayfaları + API controller'ları
-builder.Services.AddControllersWithViews()
+builder.Services.AddControllersWithViews(options =>
+{
+    // Model bağlama mesajları: formdan gelen yazı C# türüne (int, tarih...) çevrilemeyince
+    // ASP.NET'in yazdığı hazır mesajlar. Varsayılanları İngilizce; hepsini Türkçe yapıyoruz.
+    // Bu hata olunca [Required(ErrorMessage = ...)] gibi kendi mesajlarımız devreye giremiyor.
+    var m = options.ModelBindingMessageProvider;
+
+    // "abc" yazılan sayı alanı → "'abc' değeri Ekip için geçerli değil."
+    m.SetAttemptedValueIsInvalidAccessor((value, field) => $"'{value}' değeri {field} için geçerli değil.");
+    m.SetNonPropertyAttemptedValueIsInvalidAccessor(value => $"'{value}' değeri geçerli değil.");
+
+    // Boş gelen sayı/tarih alanı
+    m.SetValueIsInvalidAccessor(value => $"'{value}' değeri geçersiz.");
+    m.SetValueMustNotBeNullAccessor(field => $"{field} alanı boş bırakılamaz.");
+    m.SetMissingKeyOrValueAccessor(() => "Bu alan zorunludur.");
+    m.SetMissingBindRequiredValueAccessor(field => $"{field} alanı için değer gönderilmedi.");
+    m.SetMissingRequestBodyRequiredValueAccessor(() => "İstek gövdesi boş olamaz.");
+
+    // Değer okunamadı (bozuk istek)
+    m.SetUnknownValueIsInvalidAccessor(field => $"{field} için girilen değer geçersiz.");
+    m.SetNonPropertyUnknownValueIsInvalidAccessor(() => "Girilen değer geçersiz.");
+
+    // Tarayıcı tarafında da kullanılır (data-val-number): sayı alanına harf yazılınca
+    m.SetValueMustBeANumberAccessor(field => $"{field} alanına bir sayı girin.");
+    m.SetNonPropertyValueMustBeANumberAccessor(() => "Bu alana bir sayı girin.");
+})
+
     // JSON'da enum'lar sayı yerine metin olsun: Status = "Todo" (0 değil)
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
